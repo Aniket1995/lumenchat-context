@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (Lint, Unit & Integration >=85% Coverage)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chatgpt_clone
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd="pg_isready -U postgres -d chatgpt_clone"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - "6379:6379"
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --dev --frozen
+
+      - name: Run Ruff lint checks
+        working-directory: backend
+        run: uv run ruff check app tests
+
+      - name: Run pytest unit & integration suite (>= 85% coverage)
+        working-directory: backend
+        env:
+          # CI Postgres service binds 5432 directly; local Docker Compose uses 5433.
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/chatgpt_clone
+          REDIS_URL: redis://localhost:6379/0
+          LLM_PROVIDER: mock
+          APP_ENV: test
+          RATE_LIMIT_ENABLED: "true"
+        # Exclude live Ollama GPU specs and live Docker container checks in stateless CI.
+        run: >-
+          uv run pytest -m "not live_ollama"
+          --ignore=tests/integration/test_deployed_docker_api.py
+          --cov=app
+          --cov-report=term-missing
+          --cov-fail-under=85
+
+  frontend:
+    name: Frontend (Typecheck, Vitest & Vite Build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typecheck with tsc
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Run Vitest unit & component suite
+        working-directory: frontend
+        run: npx vitest run
+
+      - name: Build production Vite bundle
+        working-directory: frontend
+        run: npm run build
