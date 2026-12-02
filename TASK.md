@@ -1,0 +1,127 @@
+# Task Tracker: Full-Stack ChatGPT Clone MVP
+
+**Date Created:** 2026-12-01  
+**Updated:** 2026-12-01  
+**Coding Context Rules:** [AGENTS.md](./AGENTS.md) (Python 3.12, docstrings + `# WHY:` comments, `< 500` LOC, 4-layer separation)  
+**Aligned HLDs:** [HLD-BACKEND.md](./docs/HLD-BACKEND.md) | [HLD-FRONTEND.md](./docs/HLD-FRONTEND.md)  
+**BE `itr1`/`itr2` Plans:** [backend/PLANNING.md](./backend/PLANNING.md) | [backend/TASK.md](./backend/TASK.md)  
+**Execution Order:** Backend MVP E2E (`B1`–`B4`, >= 85% coverage) -> Frontend MVP E2E (`F1`–`F3`, screenshots + user verification) -> Phase 2 Stretch (if time permits)  
+**Target Local LLM:** Ollama `gemma4:e2b` on NVIDIA RTX 2060 (`default_num_ctx=4096`) + `MockLLMProvider` fallback
+
+---
+
+# PART A — BACKEND MVP E2E (Gate: Unit + Integration Tests >= 85% Coverage)
+
+## Phase B1: BE Foundation, Database Schema & Authentication
+- [x] **B1.1 Project Scaffolding, Config, CORS & Global Error Handlers**
+  - [x] Pin Python `3.12` via `uv`, create `backend/pyproject.toml`, `.env.example`, `app/core/config.py` (`pydantic-settings`, `CORS_ORIGINS`, `ACCESS_TOKEN_EXPIRE_MINUTES=60`, non-dev `JWT_SECRET_KEY` startup guard), `app/core/logging.py` (JSON logs + `X-Request-ID`), and `app/core/exceptions.py` + `app/main.py` global exception handlers normalizing `AppException`, `HTTPException`, `RequestValidationError`, and `Exception` into `{detail, code, request_id}` plus `CORSMiddleware`.
+  - [x] Create `docker-compose.yml` (`postgres:16`, `redis:7`) and verify Postgres/Redis connectivity.
+  - [x] **Unit Tests:** `tests/unit/core/test_config_and_exceptions.py` (env defaults, non-dev secret guard, validation errors, unified error envelope formatting).
+- [x] **B1.2 Async SQLAlchemy Models, Sequence Ordering & Idempotent Seed**
+  - [x] Implement `app/db/base.py`, `app/db/session.py`, and ORM models (`User`, `UserSettings`, `Conversation`, `Message`) with `Message.sequence` (`BIGINT Identity`), `clock_timestamp()` `created_at`, `(conversation_id, sequence ASC)` index, `rich_blocks`, `is_stopped`, `feedback`, and `token_usage` JSONB.
+  - [x] Configure async Alembic (`alembic/env.py`), generate initial migration, and create idempotent `app/db/seed.py` (`python -m app.db.seed`, safe on re-run: demo user + rich sample conversation with table, list, code, chart, SVG diagram image, and choice chips).
+  - [x] **Unit Tests:** `tests/unit/repositories/test_models_schema.py` (model defaults, `sequence` ordering, constraints, cascade rules, relationships).
+- [x] **B1.3 Auth, Security & Ownership Isolation**
+  - [x] Implement `app/core/security.py` (Argon2id via `pwdlib[argon2]`, PyJWT access token issue/decode with `jti`).
+  - [x] Implement `UserRepository`, `AuthService`, `app/core/dependencies.py` (`get_current_user`), and `POST /api/v1/auth/{register,login,logout}` (`409` duplicate email, `401` bad creds, `403` inactive) + `GET /api/v1/auth/me`.
+  - [x] **Unit Tests:** `tests/unit/core/test_security.py` & `tests/unit/services/test_auth_service.py` (hash/verify, expired/tampered JWT, duplicate email `409`, inactive user `403`).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_auth_api.py` (register auto-creates `user_settings`, login, `/me` 401/200, logout `jti` invalidation).
+- [x] **B1.4 Phase B1 Coverage Gate**
+  - [x] Run `pytest --cov=app --cov-fail-under=85` on Phase B1 modules and verify >= 85% coverage.
+
+## Phase B2: Core REST APIs (Settings, Conversations, Messages, Export)
+- [x] **B2.1 User Settings API**
+  - [x] Implement `SettingsRepository`, `SettingsService`, and `GET/PATCH /api/v1/settings` (`theme_mode`, `default_model`, `system_prompt` max 4000 chars, `temperature` `0.0–2.0`, `stream_responses`, `enable_thinking`).
+  - [x] **Unit Tests:** `tests/unit/services/test_settings_service.py` (default creation, partial updates, temperature/system_prompt/theme validation).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_settings_api.py` (auth isolation, PATCH persistence, invalid temperature `422`).
+- [x] **B2.2 Conversations CRUD, Search, Filter & Export**
+  - [x] Implement `ConversationRepository` (scoped by `user_id`, search `q`, `from`/`to` `YYYY-MM-DD` dates via `Query(alias="from")`, `is_pinned DESC, updated_at DESC`, `{items, total, limit, offset}` pagination) & `ConversationService`.
+  - [x] Implement `ExportService` (`.md` transcript formatter + structured `.json`, `422` on invalid format) and endpoints `GET/POST/PATCH/DELETE /api/v1/conversations` + `/export`.
+  - [x] **Unit Tests:** `tests/unit/services/test_conversation_and_export.py` (search/filter params, foreign user returns `None`/404, Markdown/JSON export formatting).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_conversations_api.py` (full CRUD, pin/rename, cross-user `404` isolation, date-range & keyword search, export download headers).
+- [x] **B2.3 Messages History, Feedback & Sequence Truncation**
+  - [x] Implement `MessageRepository` (filters `role IN ('user', 'assistant')`, ordered `sequence ASC`, `sequence >= target.sequence` truncate helper for Edit & Regenerate, `conversations.updated_at` bump, feedback update) & `GET /api/v1/conversations/{id}/messages` + `PATCH .../feedback`.
+  - [x] **Unit Tests:** `tests/unit/repositories/test_message_repo.py` (`sequence` ordering, `tool`/`system` exclusion, feedback validation, truncate-on-edit/regenerate).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_messages_api.py` (pagination, feedback persistence, cross-user `404`).
+- [x] **B2.4 Phase B2 Coverage Gate**
+  - [x] Run `pytest --cov=app --cov-fail-under=85` and verify >= 85% coverage.
+
+## Phase B3: Resilient LLM Layer (`gemma4:e2b`), Streaming & Rich Content Tools
+- [x] **B3.1 Provider Abstraction, Ollama (`gemma4:e2b`), Mock & Model Discovery**
+  - [x] Implement `BaseLLMProvider`, `OllamaProvider` (RTX 2060 tuned: `think=false` default, `OLLAMA_NUM_CTX=4096`, sliding 16-message window, `/api/tags` discovery), `MockLLMProvider`, and `GET /api/v1/models`.
+  - [x] **Unit Tests:** `tests/unit/llm/test_ollama_provider.py` & `tests/unit/llm/test_mock_provider.py` (mocked `httpx` streaming chunks, `think` toggle, context window slicing, timeout/error mapping, `/api/tags` parsing).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_models_api.py` (mocked/live model discovery endpoint).
+- [x] **B3.2 Canonical Rich Tools, Self-Healing Parser & Image/Chart/Choice Guarantees**
+  - [x] Implement flat Pydantic-validated tools in `app/llm/tools/`: `render_chart` (canonical `ChartPayload`), `render_diagram` (deterministic `html.escape` inline SVG `ImagePayload`), and `present_choices` (`ChoicesBlock` `{type: "choices", payload: {items}}`).
+  - [x] Implement `app/llm/tool_parser.py` (repairs stringified/fenced tool JSON, extracts fenced ```` ```chart ```` blocks into `ChartBlock`, validates Markdown image URLs `https://`/`/assets/`/`data:image/(png|jpeg|webp)`, provides deterministic 3-chip `ChoicesBlock` fallback, `MAX_TOOL_ITERATIONS = 3`).
+  - [x] **Unit Tests:** `tests/unit/llm/test_tool_parser_and_tools.py` (malformed JSON recovery, chart extraction, SVG escaping, Markdown image URL validation, fallback chips, iteration cap).
+- [x] **B3.3 Real-Time SSE Streaming, Sync Send/Regenerate, Auto-Title & Abort Handling**
+  - [x] Implement `ChatService` / `ChatStreamService` orchestrating user message persistence, `edit_message_id` `sequence` truncate-and-replace, model precedence, bounded tool loop, typed SSE events (`meta`, `thinking`, `token`, `tool_call`, `tool_result`, `rich_block`, `choices`, `done`, `error`), `X-Accel-Buffering: no`, client disconnect abort (`is_stopped=true`), deterministic `0ms` auto-title, and sync JSON send & regenerate.
+  - [x] Wire `POST /api/v1/conversations/{id}/messages`, `POST .../messages/stream`, `POST .../messages/{msg_id}/regenerate`, and `POST .../messages/{msg_id}/regenerate/stream`.
+  - [x] **Unit Tests:** `tests/unit/services/test_chat_stream_service.py` (SSE event sequence, sync send & regenerate, tool loop emission, abort persistence, edit/regenerate `sequence` truncation, auto-title).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_chat_stream_api.py` (SSE & sync E2E with `MockLLMProvider`, sync/SSE regenerate, edit-and-resend) + `@pytest.mark.live_ollama` smoke test against RTX 2060 `gemma4:e2b`.
+- [x] **B3.4 Phase B3 Coverage Gate**
+  - [x] Run `pytest --cov=app --cov-fail-under=85` and verify >= 85% coverage.
+
+## Phase B4: Redis Caching, Rate Limiting, Probes & Final BE E2E Gate
+- [x] **B4.1 Redis + In-Memory Hybrid Cache-Aside & JWT Blocklist**
+  - [x] Implement `app/events/cache.py` (`CacheService` with Redis primary + bounded in-memory `TTLCache` fallback) for `v1:settings:{user_id}`, `v1:convs:{user_id}:default`, user-scoped `v1:conv:{user_id}:{conv_id}:msgs` (with ownership check prior to cache read), plus logout `jti` revocation.
+  - [x] **Unit Tests:** `tests/unit/events/test_cache_service.py` (Redis hit/miss/invalidation, Redis outage automatic in-memory fallback).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_cache_and_revocation.py` (cache hit/invalidation cycle, cross-user cache IDOR `404`, revoked token `401`).
+- [x] **B4.2 Sliding-Window Rate Limiter & Telemetry**
+  - [x] Implement `app/core/rate_limiter.py` (`X-RateLimit-*` headers + `429` with in-memory fallback and trusted `X-Forwarded-For`/`X-Real-IP` extraction) and `token_usage` telemetry (`ttft_ms`, `tokens_per_sec`, `cache_status`).
+  - [x] **Unit Tests:** `tests/unit/core/test_rate_limiter.py` (window expiry, 429 enforcement, proxy IP parsing, fail-open).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_rate_limit_and_telemetry.py` (rate-limit headers & 429 trigger, `done` telemetry fields).
+- [x] **B4.3 Health Probes, Backend Dockerfile & Full BE Verification Gate**
+  - [x] Implement `GET /health/live` & `GET /health/ready`, `backend/Dockerfile` (`python:3.12-slim`, `uvicorn --proxy-headers`), and wire `backend` into `docker-compose.yml` (`host.docker.internal:11434`).
+  - [x] **Integration Tests:** `tests/integration/api/v1/test_health_api.py` (live `200`, ready `200`/`503` on dependency failure).
+  - [x] **Final BE Gate:** Run full `pytest --cov=app --cov-report=term-missing --cov-fail-under=85` + `ruff check` + verify all Python files follow [AGENTS.md](./AGENTS.md) (docstrings, `# WHY:` comments, `< 500` LOC) + live curl/Docker smoke test with `gemma4:e2b` before starting Part B.
+
+---
+
+# PART B — FRONTEND MVP E2E (Starts After Part A Passes >= 85% Coverage)
+
+## Phase F1: FE Foundation, MUI v6 Theme, Auth & Layout Shell
+- [ ] **F1.1 Scaffold Vite + React 18 + TS + MUI v6 + TanStack Query + Zustand**
+  - [ ] Initialize `frontend/` app with Vite `/api` & `/health` proxy, custom MUI `createTheme` (Light/Dark palettes defaulting to `"dark"` on auth pages), unified `fetch` `apiClient` (Bearer injection, `401` redirect exempting `/auth/login` & `/auth/register`, `429` cooldown notice, ordered logout calling `/logout` before clearing token + `queryClient.clear()`), and Zustand stores (`authStore`, `chatStreamStore`, `uiStore`).
+  - [ ] **Unit Tests:** Vitest tests for theme switcher, `apiClient` `401`/`429` handling, `/login` `401` exemption, and ordered logout.
+  - [ ] **Visual Check:** Screenshot Login/Register pages in Light & Dark modes (`1280x800` & `390x844`).
+- [ ] **F1.2 Auth Flow, 2-Pane ChatGPT Layout, Sidebar Search/Export & Settings Modal**
+  - [ ] Build Register/Login screens, auth-hydration loading gate, collapsible date-grouped sidebar (`Pinned`, `Today`, `Yesterday`, `Previous 7 Days`, `Older`; create, rename, pin, delete, debounced search/date-filter, empty search state, authenticated `fetch` + `Blob` export `.md`/`.json`), `404` missing conversation state, and Settings dialog (theme mode, dynamic `/api/v1/models` + `"Mock LLM"` badge, temperature, system prompt, `stream_responses`, `enable_thinking`).
+  - [ ] **Unit Tests:** Vitest tests for sidebar filter/grouping, rename/delete dialogs, authenticated Blob export, and settings form.
+  - [ ] **Visual Check:** Screenshot empty chat state, populated sidebar, mobile drawer, and Settings modal.
+
+## Phase F2: Real-Time SSE Streaming, Rich Content, Charts, Images & Action Menus
+- [ ] **F2.1 SSE Streaming Composer, Sync Send/Regenerate, Stop & Edit/Resend**
+  - [ ] Implement `fetch` + `ReadableStream` SSE parser (`meta`, `thinking`, `token`, `tool_call`, `tool_result`, `rich_block`, `choices`, `done`, `error`), sync `POST .../messages` & `POST .../regenerate` fallback when `stream_responses=false`, Stop Generating (`AbortController`) + empty stopped state, route-change stream isolation/abort, Regenerate, inline Edit & Resend, and 👍/👎 feedback.
+  - [ ] **Unit Tests:** Vitest tests for SSE chunk parser, `429` pre-stream error, abort/route-switch cleanup, sync send/regenerate, and edit/regenerate actions.
+  - [ ] **Visual & User Verification:** Screenshot active streaming + stopped message; **User in-depth verification** of live `gemma4:e2b` streaming, Stop Generating, Regenerate, and Edit & Resend.
+- [ ] **F2.2 Markdown, Code Highlighting, Tables/Lists/Images, Recharts & Choice Menus**
+  - [ ] Implement GFM Markdown renderer (`remark-gfm`, `rehype-highlight`, `rehype-sanitize` allowing raster `data:`/`https:`/`/assets/` images, Copy Code, Copy Message), rich Tables/Lists, `ImageBlock` (`DOMPurify` SVG sanitization + safe `<img>` URLs), `ChartBlock` (**Recharts** Bar/Line/Area/Pie consuming canonical `ChartPayload`), and clickable **Choice Menu chips** (`block.payload.items`).
+  - [ ] **Unit Tests:** Vitest tests for fenced ```` ```chart ```` / `ChartBlock` rendering, `ImageBlock` `DOMPurify` XSS stripping, copy actions, and choice chip click dispatch.
+  - [ ] **Visual & User Verification:** Screenshot code blocks, GFM tables, lists, SVG/image blocks, Recharts graphs, and choice chips; **User in-depth verification** of interactive charts, images, and follow-up chips.
+
+## Phase F3: Docker Packaging, Polish, CI & Submission Docs
+- [ ] **F3.1 Frontend Container, Thinking/Telemetry Polish & Final E2E Walkthrough**
+  - [ ] Create `frontend/Dockerfile` + Nginx config (`proxy_buffering off` for SSE, `X-Forwarded-For`/`X-Real-IP`, SPA fallback) and wire into `docker-compose.yml`.
+  - [ ] Add collapsible Thinking preview + subtle telemetry caption (`ttft_ms`, `tokens_per_sec`).
+  - [ ] **Visual & User Verification:** Run full containerized stack (`docker compose up`), capture final desktop & mobile screenshots, and complete **User in-depth E2E walkthrough**.
+- [ ] **F3.2 CI Pipeline, Final Documentation & Submission Polish**
+  - [ ] Create `.github/workflows/ci.yml` (BE `pytest --cov-fail-under=85` + `ruff` + FE `vitest` + `tsc`/`vite build`).
+  - [ ] Write comprehensive `README.md` (setup, env vars, RTX 2060 Ollama instructions, screenshots) and `ARCHITECTURE.md` (trade-offs, local model constraints, **assumptions & known limitations**, and intentionally deferred JD enterprise tech / Phase 2 expansion plan).
+
+---
+
+# PART C — PHASE 2 OPTIONAL STRETCH ("If Time Permits", Post-MVP)
+- [ ] **P2.1** Multi-tenant `tenant_id` workspace partitioning & RBAC.
+- [ ] **P2.2** Context Engineering Presets & domain-specific tools (e.g., Supply Chain Copilot).
+- [ ] **P2.3** Multimodal user vision image upload (`attachments` -> Ollama `images`).
+- [ ] **P2.4** Redis Pub/Sub `chat.events` event bus & Tool Trace inspector.
+- [ ] **P2.5** Multi-branch `parent_message_id` edit version history (`< 1 / 2 >`).
+
+---
+
+## Discovered During Work
+- *(2026-12-01)* Local `ollama` (`0.40.7`) and `gemma4:e2b` (`4.6 GB`, `default_num_ctx=4096`) + `gemma4:e4b` (`6.6 GB`, unbenchmarked on 6 GB VRAM) are installed locally; target verified `gemma4:e2b` (`OLLAMA_NUM_CTX=4096`).
+- *(2026-12-01)* Host runs Python `3.14.8` with `uv 0.12.17`, Docker `29.9.2`, Node `v26.13.1`; pin Python `3.12` via `uv` and `python:3.12-slim` in Docker for consistent dependency wheels, using `pwdlib[argon2]` + `PyJWT`.
+- *(2026-12-01)* Scope reconciled via [CONFABULATION-AUDIT-REPORT.md](./docs/CONFABULATION-AUDIT-REPORT.md) and verified by [HLD-ALIGNMENT-VERIFICATION-REPORT.md](./docs/HLD-ALIGNMENT-VERIFICATION-REPORT.md): resolved all 2 Blockers, 8 Majors, and 8 Minors (`Message.sequence` ordering, canonical `ChartPayload`/`ImagePayload`/`ChoicesBlock`, user-scoped message cache key, sync Regenerate, unified `fetch` `apiClient`, `DOMPurify` SVG sanitization, Nginx `proxy_buffering off` + forwarded IP headers).

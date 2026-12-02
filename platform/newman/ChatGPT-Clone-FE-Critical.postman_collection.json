@@ -1,0 +1,3986 @@
+{
+  "info": {
+    "_postman_id": "a9d4e2b1-7c30-4f88-9b12-000000000100",
+    "name": "ChatGPT Clone - FE-Critical Live API Suite",
+    "description": "Deterministic end-to-end Postman/Newman verification suite for the FastAPI ChatGPT Clone backend covering CORS, Auth/JWT revocation, Settings/Models, Conversations/Search/Export/DemoSeed, Sync & 9-event SSE Streaming + Rich Blocks + Edit/Regenerate/Feedback, Cross-User Isolation, and Sliding-Window Rate Limiting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00_Gateway_CORS_Health",
+      "item": [
+        {
+          "name": "00.1 GET /health/live",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/live",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Liveness payload is {status: \"ok\"}', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.eql({ status: 'ok' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.2 GET /health/ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/ready",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Readiness reports postgres, redis, and llm healthy', function () {",
+                  "  const json = pm.response.json();",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  pm.expect(json.status).to.eql('ready');",
+                  "  pm.expect(json.postgres).to.eql(true);",
+                  "  pm.expect(json.redis).to.eql('ok');",
+                  "  if (mode === 'mock') {",
+                  "    pm.expect(json.llm).to.eql('mock');",
+                  "  } else {",
+                  "    pm.expect(['ok', 'mock']).to.include(json.llm);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.3 GET /health/live (CORS Exposed Headers)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin_allowed}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health/live",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('CORS allows configured origin and exposes all required headers', function () {",
+                  "  const allowedOrigin = pm.environment.get('origin_allowed');",
+                  "  pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql(allowedOrigin);",
+                  "  pm.expect(pm.response.headers.get('Access-Control-Allow-Credentials')).to.eql('true');",
+                  "  const exposed = (pm.response.headers.get('Access-Control-Expose-Headers') || '').toLowerCase();",
+                  "  const required = [",
+                  "    'x-request-id',",
+                  "    'x-ratelimit-limit',",
+                  "    'x-ratelimit-remaining',",
+                  "    'x-ratelimit-reset',",
+                  "    'retry-after',",
+                  "    'content-disposition'",
+                  "  ];",
+                  "  for (const h of required) {",
+                  "    pm.expect(exposed, 'Missing exposed header ' + h).to.include(h);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.4 OPTIONS /api/v1/auth/login (CORS Preflight Allowed)",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin_allowed}}",
+                "type": "text"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST",
+                "type": "text"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "Content-Type, Authorization, X-Request-ID",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Preflight status is 200 or 204', function () {",
+                  "  pm.expect([200, 204]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Preflight returns Allow-Origin, Allow-Methods, Allow-Headers', function () {",
+                  "  const allowedOrigin = pm.environment.get('origin_allowed');",
+                  "  pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql(allowedOrigin);",
+                  "  pm.expect(pm.response.headers.get('Access-Control-Allow-Credentials')).to.eql('true');",
+                  "  pm.expect((pm.response.headers.get('Access-Control-Allow-Methods') || '').toUpperCase()).to.include('POST');",
+                  "  const allowHeaders = (pm.response.headers.get('Access-Control-Allow-Headers') || '').toLowerCase();",
+                  "  pm.expect(allowHeaders).to.include('content-type');",
+                  "  pm.expect(allowHeaders).to.include('authorization');",
+                  "  pm.expect(allowHeaders).to.include('x-request-id');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.5 OPTIONS /api/v1/conversations (CORS Preflight Disallowed)",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin_disallowed}}",
+                "type": "text"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Disallowed origin preflight is rejected with 400 and no Allow-Origin', function () {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "  const acao = pm.response.headers.get('Access-Control-Allow-Origin');",
+                  "  pm.expect(acao).to.not.eql(pm.environment.get('origin_disallowed'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01_Auth_Session_Security",
+      "item": [
+        {
+          "name": "01.1 POST /api/v1/auth/register (User A)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_a_email}}\",\n  \"username\": \"Newman User A\",\n  \"password\": \"{{user_a_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.environment.get('run_id');",
+                  "pm.environment.set('user_a_email', `newman-a-${runId}@example.com`);",
+                  "pm.environment.set('user_a_password', 'NewmanPassA123!');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Returns Bearer token, UserOut schema, and auth rate-limit headers', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.token_type).to.eql('bearer');",
+                  "  pm.expect(json.access_token).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.user).to.be.an('object');",
+                  "  H.assertUuid(json.user.id, 'user.id');",
+                  "  pm.expect(json.user.email).to.eql(pm.environment.get('user_a_email'));",
+                  "  pm.expect(json.user.username).to.eql('Newman User A');",
+                  "  pm.expect(json.user.created_at).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.user).to.not.have.property('hashed_password');",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  pm.environment.set('user_a_token', json.access_token);",
+                  "  pm.environment.set('user_a_id', json.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.2 POST /api/v1/auth/register (Duplicate Email -> 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_a_email}}\",\n  \"username\": \"Duplicate User A\",\n  \"password\": \"{{user_a_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 409 Conflict with standard error envelope', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  H.assertErrorEnvelope('CONFLICT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.3 POST /api/v1/auth/register (Invalid Payload -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"username\": \"A\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 422 Validation Error with standard error envelope', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.4 POST /api/v1/auth/login (Wrong Password -> 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_a_email}}\",\n  \"password\": \"WrongPassword999!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 401 Unauthorized with standard error envelope', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  H.assertErrorEnvelope('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.5 POST /api/v1/auth/login (Disabled User -> 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{disabled_email}}\",\n  \"password\": \"{{disabled_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 403 Forbidden for disabled account', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  H.assertErrorEnvelope('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.6 POST /api/v1/auth/login (User A Valid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_a_email}}\",\n  \"password\": \"{{user_a_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and refreshes User A token', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.token_type).to.eql('bearer');",
+                  "  pm.expect(json.access_token).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.user.id).to.eql(pm.environment.get('user_a_id'));",
+                  "  pm.expect(json.user.email).to.eql(pm.environment.get('user_a_email'));",
+                  "  pm.environment.set('user_a_token', json.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.7 GET /api/v1/auth/me (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and matches User A profile', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('user_a_id'));",
+                  "  pm.expect(json.email).to.eql(pm.environment.get('user_a_email'));",
+                  "  pm.expect(json.username).to.eql('Newman User A');",
+                  "  pm.expect(json.created_at).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json).to.not.have.property('hashed_password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.8 GET /api/v1/auth/me (Unauthenticated -> 401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 401 Unauthorized without Bearer token', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  H.assertErrorEnvelope('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.9 POST /api/v1/auth/login (Token for Logout Test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_a_email}}\",\n  \"password\": \"{{user_a_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and saves throwaway logout token', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.access_token).to.be.a('string').and.not.be.empty;",
+                  "  pm.environment.set('user_a_logout_token', json.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.10 POST /api/v1/auth/logout (Revoke JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_logout_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK with {detail: \"Logged out\"}', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.eql({ detail: 'Logged out' });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.11 GET /api/v1/auth/me (Revoked JWT -> 401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_logout_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Revoked JWT is rejected with 401 UNAUTHORIZED', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = H.assertErrorEnvelope('UNAUTHORIZED');",
+                  "  pm.expect(err.detail.toLowerCase()).to.include('revoked');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.12 POST /api/v1/auth/login (Demo Account)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demo_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Demo login succeeds with 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.token_type).to.eql('bearer');",
+                  "  pm.expect(json.user.email).to.eql(pm.environment.get('demo_email'));",
+                  "  pm.expect(json.access_token).to.be.a('string').and.not.be.empty;",
+                  "  pm.environment.set('demo_token', json.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02_Settings_Models",
+      "item": [
+        {
+          "name": "02.1 GET /api/v1/models",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/models",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "models"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and returns discovered models', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const expectedProvider = mode === 'mock' ? 'mock' : 'ollama';",
+                  "  pm.expect(json.provider).to.eql(expectedProvider);",
+                  "  pm.expect(json.default_model).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.models).to.be.an('array').and.not.be.empty;",
+                  "  for (const m of json.models) {",
+                  "    pm.expect(m.name).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(m.available).to.be.a('boolean');",
+                  "  }",
+                  "  const hasAvailable = json.models.some(m => m.available === true);",
+                  "  pm.expect(hasAvailable, 'at least one available model').to.eql(true);",
+                  "  pm.environment.set('active_model', json.default_model);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.2 GET /api/v1/settings (Initial Auto-Created)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 200 OK with valid SettingsOut defaults', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'settings.id');",
+                  "  pm.expect(json.user_id).to.eql(pm.environment.get('user_a_id'));",
+                  "  pm.expect(['light', 'dark']).to.include(json.theme_mode);",
+                  "  pm.expect(json.default_model).to.eql(pm.environment.get('active_model'));",
+                  "  pm.expect(json.temperature).to.be.a('number').and.within(0, 2);",
+                  "  pm.expect(json.stream_responses).to.be.a('boolean');",
+                  "  pm.expect(json.enable_thinking).to.be.a('boolean');",
+                  "  pm.expect(json).to.have.property('system_prompt');",
+                  "  pm.expect(json.updated_at).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.3 PATCH /api/v1/settings (Valid Update)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"theme_mode\": \"dark\",\n  \"temperature\": 0.7,\n  \"system_prompt\": \"Respond concisely.\",\n  \"stream_responses\": false,\n  \"enable_thinking\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and returns updated settings', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.theme_mode).to.eql('dark');",
+                  "  pm.expect(json.temperature).to.eql(0.7);",
+                  "  pm.expect(json.system_prompt).to.eql('Respond concisely.');",
+                  "  pm.expect(json.stream_responses).to.eql(false);",
+                  "  pm.expect(json.enable_thinking).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.4 GET /api/v1/settings (Verify Persistence)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Persisted settings match 02.3 PATCH values', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.theme_mode).to.eql('dark');",
+                  "  pm.expect(json.temperature).to.eql(0.7);",
+                  "  pm.expect(json.system_prompt).to.eql('Respond concisely.');",
+                  "  pm.expect(json.stream_responses).to.eql(false);",
+                  "  pm.expect(json.enable_thinking).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.5 PATCH /api/v1/settings (Negative: Out-of-Range Temp 2.5 -> 422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": 2.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Rejects temperature > 2.0 with 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.6 PATCH /api/v1/settings (Negative: Boolean Temp true -> 422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Rejects boolean temperature with 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.7 PATCH /api/v1/settings (Negative: Invalid Theme purple -> 422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"theme_mode\": \"purple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Rejects invalid theme_mode with 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.8 PATCH /api/v1/settings (Negative: Oversized System Prompt > 4000 -> 422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"system_prompt\": \"{{oversized_prompt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('oversized_prompt', 'x'.repeat(4005));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Rejects system_prompt > 4000 chars with 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.9 PATCH /api/v1/settings (Restore Stream Defaults)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stream_responses\": true,\n  \"temperature\": 0.3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and restores stream_responses=true, temperature=0.3', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.stream_responses).to.eql(true);",
+                  "  pm.expect(json.temperature).to.eql(0.3);",
+                  "  pm.expect(json.theme_mode).to.eql('dark');",
+                  "  pm.expect(json.system_prompt).to.eql('Respond concisely.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03_Conversations_Search_Export_And_DemoSeed",
+      "item": [
+        {
+          "name": "03.1 GET /api/v1/conversations (Demo Account)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{demo_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 200 OK and locates seeded demo conversation', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.items).to.be.an('array').and.not.be.empty;",
+                  "  pm.expect(json.total).to.be.at.least(1);",
+                  "  pm.expect(json.limit).to.eql(20);",
+                  "  pm.expect(json.offset).to.eql(0);",
+                  "  const demoConv = json.items.find(c => c.title === 'Platform Architecture & Rich Content Demo');",
+                  "  pm.expect(demoConv, 'Seeded demo conversation must exist').to.be.an('object');",
+                  "  H.assertUuid(demoConv.id, 'demo_conv_id');",
+                  "  pm.environment.set('demo_conv_id', demoConv.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.2 GET /api/v1/conversations/{{demo_conv_id}}/messages (Demo Rich Content)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{demo_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{demo_conv_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{demo_conv_id}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Seeded demo messages contain chart, inline SVG image, choices, and token_usage', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.items).to.be.an('array').and.have.lengthOf.at.least(2);",
+                  "  let prevSeq = 0;",
+                  "  for (const m of json.items) {",
+                  "    pm.expect(m.sequence).to.be.above(prevSeq);",
+                  "    prevSeq = m.sequence;",
+                  "  }",
+                  "  const assistantMsg = json.items.find(m => m.role === 'assistant');",
+                  "  pm.expect(assistantMsg, 'Demo assistant message').to.be.an('object');",
+                  "  pm.expect(assistantMsg.rich_blocks).to.be.an('array').and.have.lengthOf.at.least(3);",
+                  "  const chart = assistantMsg.rich_blocks.find(b => b.type === 'chart');",
+                  "  const image = assistantMsg.rich_blocks.find(b => b.type === 'image');",
+                  "  const choices = assistantMsg.rich_blocks.find(b => b.type === 'choices');",
+                  "  pm.expect(chart, 'Demo chart block').to.be.an('object');",
+                  "  pm.expect(image, 'Demo image block').to.be.an('object');",
+                  "  pm.expect(choices, 'Demo choices block').to.be.an('object');",
+                  "  H.assertChartPayload(chart.payload);",
+                  "  H.assertImageSvgPayload(image.payload);",
+                  "  H.assertChoicesItems(choices.payload.items);",
+                  "  pm.expect(assistantMsg.token_usage).to.be.an('object');",
+                  "  pm.expect(assistantMsg.token_usage.prompt_tokens).to.be.above(0);",
+                  "  pm.expect(assistantMsg.token_usage.eval_tokens).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.3 POST /api/v1/conversations (Create Primary Conv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 201 Created with default New Chat title', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'conv_id_1');",
+                  "  pm.expect(json.user_id).to.eql(pm.environment.get('user_a_id'));",
+                  "  pm.expect(json.title).to.eql('New Chat');",
+                  "  pm.expect(json.model).to.eql(pm.environment.get('active_model'));",
+                  "  pm.expect(json.is_pinned).to.eql(false);",
+                  "  pm.environment.set('conv_id_1', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.4 POST /api/v1/conversations (Create Secondary Conv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Beta Secondary Thread\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Status is 201 Created with custom title', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'conv_id_2');",
+                  "  pm.expect(json.title).to.eql('Beta Secondary Thread');",
+                  "  pm.environment.set('conv_id_2', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.5 PATCH /api/v1/conversations/{{conv_id_1}} (Rename)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Alpha Newman Topic\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK and updates title', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('conv_id_1'));",
+                  "  pm.expect(json.title).to.eql('Alpha Newman Topic');",
+                  "  pm.expect(json.updated_at).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.6 GET /api/v1/conversations?q=Alpha (Search, Pagination & Date Filter)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations?q=Alpha&limit=10&offset=0&from={{today_utc}}&to={{today_utc}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Alpha"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "from",
+                  "value": "{{today_utc}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today_utc}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('today_utc', new Date().toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Search + date filter returns conv_id_1 and excludes conv_id_2', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.limit).to.eql(10);",
+                  "  pm.expect(json.offset).to.eql(0);",
+                  "  const ids = json.items.map(c => c.id);",
+                  "  pm.expect(ids).to.include(pm.environment.get('conv_id_1'));",
+                  "  pm.expect(ids).to.not.include(pm.environment.get('conv_id_2'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.7 GET /api/v1/conversations/{{conv_id_1}}/export?format=md",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/export?format=md",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "md"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Markdown export returns 200 with safe Content-Disposition and body', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ct = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+                  "  pm.expect(ct).to.include('text/markdown');",
+                  "  const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "  pm.expect(cd).to.match(/^attachment;\\s*filename=\"[A-Za-z0-9_-]+\\.md\"$/);",
+                  "  pm.expect(cd).to.not.include('..');",
+                  "  const body = pm.response.text();",
+                  "  pm.expect(body).to.include('# Alpha Newman Topic');",
+                  "  pm.expect(body).to.include(pm.environment.get('conv_id_1'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.8 GET /api/v1/conversations/{{conv_id_1}}/export?format=json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/export?format=json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('JSON export returns 200 with safe Content-Disposition and schema', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ct = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+                  "  pm.expect(ct).to.include('application/json');",
+                  "  const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "  pm.expect(cd).to.match(/^attachment;\\s*filename=\"[A-Za-z0-9_-]+\\.json\"$/);",
+                  "  pm.expect(cd).to.not.include('..');",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('conv_id_1'));",
+                  "  pm.expect(json.user_id).to.eql(pm.environment.get('user_a_id'));",
+                  "  pm.expect(json.title).to.eql('Alpha Newman Topic');",
+                  "  pm.expect(json.exported_at).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.messages).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.9 DELETE /api/v1/conversations/{{conv_id_2}}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_2}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_2}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.10 GET /api/v1/conversations/{{conv_id_2}}/messages (Post-Delete -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_2}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_2}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Deleted conversation messages return 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04_Chat_SSE_Sync_Tools_Edit_Regen_Feedback",
+      "item": [
+        {
+          "name": "04.1 POST /api/v1/conversations/{{conv_id_1}}/messages (Sync Turn)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Hello from Newman sync path\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Sync chat returns 200 ChatTurnResponse with monotonic sequences and usage', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.conversation_title).to.eql('Alpha Newman Topic');",
+                  "  H.assertUuid(json.user_message.id, 'sync_user_msg_id');",
+                  "  H.assertUuid(json.assistant_message.id, 'sync_assistant_msg_id');",
+                  "  pm.expect(json.user_message.role).to.eql('user');",
+                  "  pm.expect(json.assistant_message.role).to.eql('assistant');",
+                  "  pm.expect(json.assistant_message.sequence).to.be.above(json.user_message.sequence);",
+                  "  pm.expect(json.assistant_message.content).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(json.assistant_message.token_usage).to.be.an('object');",
+                  "  pm.expect(json.assistant_message.token_usage.eval_tokens).to.be.above(0);",
+                  "  pm.environment.set('sync_user_msg_id', json.user_message.id);",
+                  "  pm.environment.set('sync_assistant_msg_id', json.assistant_message.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.2 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (SSE Text)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Explain clean architecture briefly\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE text stream emits meta -> tokens -> choices -> done', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const { events, meta } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_1')",
+                  "  );",
+                  "  const tokens = events.filter(e => e.event === 'token');",
+                  "  pm.expect(tokens.length).to.be.at.least(1);",
+                  "  for (const t of tokens) {",
+                  "    pm.expect(t.data.delta).to.be.a('string').and.not.be.empty;",
+                  "  }",
+                  "  const choices = events.find(e => e.event === 'choices');",
+                  "  pm.expect(choices, 'SSE choices event').to.be.an('object');",
+                  "  H.assertChoicesItems(choices.data.items);",
+                  "  pm.environment.set('sse_user_msg_id', meta.user_message_id);",
+                  "  pm.environment.set('sse_assistant_msg_id', meta.assistant_message_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.3 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (SSE Chart Tool)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Show a chart of monthly latency\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE chart tool emits valid stream and chart rich_block in mock mode', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const { events } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_1')",
+                  "  );",
+                  "  if (mode === 'mock') {",
+                  "    const tcIdx = events.findIndex(e => e.event === 'tool_call' && e.data.name === 'render_chart');",
+                  "    const trIdx = events.findIndex(e => e.event === 'tool_result' && e.data.name === 'render_chart');",
+                  "    const rbIdx = events.findIndex(e => e.event === 'rich_block' && e.data.type === 'chart');",
+                  "    pm.expect(tcIdx, 'tool_call render_chart').to.be.above(0);",
+                  "    pm.expect(trIdx, 'tool_result after tool_call').to.be.above(tcIdx);",
+                  "    pm.expect(rbIdx, 'rich_block chart after tool_result').to.be.above(trIdx);",
+                  "    H.assertChartPayload(events[rbIdx].data.payload);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.4 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (SSE Fenced Chart Fallback)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Render a fenced chart of throughput\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE fenced chart emits chart rich_block in mock mode', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const { events } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_1')",
+                  "  );",
+                  "  if (mode === 'mock') {",
+                  "    const rb = events.find(e => e.event === 'rich_block' && e.data.type === 'chart');",
+                  "    pm.expect(rb, 'fenced chart rich_block').to.be.an('object');",
+                  "    H.assertChartPayload(rb.data.payload);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.5 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (SSE SVG Diagram Tool)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Draw a system architecture diagram in svg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE diagram tool emits inline SVG image rich_block in mock mode', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const { events } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_1')",
+                  "  );",
+                  "  if (mode === 'mock') {",
+                  "    const tcIdx = events.findIndex(e => e.event === 'tool_call' && e.data.name === 'render_diagram');",
+                  "    const trIdx = events.findIndex(e => e.event === 'tool_result' && e.data.name === 'render_diagram');",
+                  "    const rbIdx = events.findIndex(e => e.event === 'rich_block' && e.data.type === 'image');",
+                  "    pm.expect(tcIdx, 'tool_call render_diagram').to.be.above(0);",
+                  "    pm.expect(trIdx, 'tool_result after tool_call').to.be.above(tcIdx);",
+                  "    pm.expect(rbIdx, 'rich_block image after tool_result').to.be.above(trIdx);",
+                  "    H.assertImageSvgPayload(events[rbIdx].data.payload);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.6 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (SSE Choices Tool)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Suggest follow-up options with choices\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE choices tool emits tool_call, tool_result, and choices event in mock mode', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const { events } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_1')",
+                  "  );",
+                  "  if (mode === 'mock') {",
+                  "    const tcIdx = events.findIndex(e => e.event === 'tool_call' && e.data.name === 'present_choices');",
+                  "    const trIdx = events.findIndex(e => e.event === 'tool_result' && e.data.name === 'present_choices');",
+                  "    const chIdx = events.findIndex(e => e.event === 'choices');",
+                  "    pm.expect(tcIdx, 'tool_call present_choices').to.be.above(0);",
+                  "    pm.expect(trIdx, 'tool_result after tool_call').to.be.above(tcIdx);",
+                  "    pm.expect(chIdx, 'choices after tool_result').to.be.above(trIdx);",
+                  "    H.assertChoicesItems(events[chIdx].data.items);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.7 POST /api/v1/conversations/{{conv_id_1}}/messages (Sync Chart Parity)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Show a chart summary\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Sync chat persists chart and choices rich_blocks in mock mode', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const mode = pm.environment.get('mode') || 'mock';",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.assistant_message.rich_blocks).to.be.an('array').and.not.be.empty;",
+                  "  if (mode === 'mock') {",
+                  "    const chart = json.assistant_message.rich_blocks.find(b => b.type === 'chart');",
+                  "    pm.expect(chart, 'Sync chart block').to.be.an('object');",
+                  "    H.assertChartPayload(chart.payload);",
+                  "  }",
+                  "  const choices = json.assistant_message.rich_blocks.find(b => b.type === 'choices');",
+                  "  pm.expect(choices, 'Sync choices block').to.be.an('object');",
+                  "  H.assertChoicesItems(choices.payload.items);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.8a PATCH .../feedback (Set up)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/{{sse_assistant_msg_id}}/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "{{sse_assistant_msg_id}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"up\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Feedback up returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('sse_assistant_msg_id'));",
+                  "  pm.expect(json.feedback).to.eql('up');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.8b PATCH .../feedback (Set down)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/{{sse_assistant_msg_id}}/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "{{sse_assistant_msg_id}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"down\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Feedback down returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().feedback).to.eql('down');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.8c PATCH .../feedback (Clear null)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/{{sse_assistant_msg_id}}/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "{{sse_assistant_msg_id}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Feedback null clears feedback with 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().feedback).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.8d PATCH .../feedback (Negative invalid -> 422)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/{{sse_assistant_msg_id}}/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "{{sse_assistant_msg_id}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"invalid\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Invalid feedback returns 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.8e PATCH .../feedback (Persist final up for DB audit)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/{{sse_assistant_msg_id}}/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "{{sse_assistant_msg_id}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"up\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Persists final feedback=\"up\" on sse_assistant_msg_id', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().feedback).to.eql('up');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.9 POST /api/v1/conversations (Create Branch/Regen Conv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Branching and Regenerate Verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Creates conv_id_branch for isolated edit & regenerate verification', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'conv_id_branch');",
+                  "  pm.environment.set('conv_id_branch', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.10 POST /api/v1/conversations/{{conv_id_branch}}/messages (Branch Turn 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Turn 1 original prompt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creates Turn 1 in conv_id_branch', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('branch_u1_id', json.user_message.id);",
+                  "  pm.environment.set('branch_a1_id', json.assistant_message.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.11 POST /api/v1/conversations/{{conv_id_branch}}/messages/stream (Branch Turn 2 SSE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Turn 2 original prompt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Creates Turn 2 via SSE in conv_id_branch', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const { meta } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_branch')",
+                  "  );",
+                  "  pm.environment.set('branch_u2_id', meta.user_message_id);",
+                  "  pm.environment.set('branch_a2_id', meta.assistant_message_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.12 POST .../regenerate (Sync Regenerate Turn 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages/{{branch_a2_id}}/regenerate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages",
+                "{{branch_a2_id}}",
+                "regenerate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Sync regenerate replaces Turn 2 assistant message while keeping user turn', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.user_message.id).to.eql(pm.environment.get('branch_u2_id'));",
+                  "  H.assertUuid(json.assistant_message.id, 'branch_a2_regen_id');",
+                  "  pm.expect(json.assistant_message.id).to.not.eql(pm.environment.get('branch_a2_id'));",
+                  "  pm.expect(json.assistant_message.sequence).to.be.above(json.user_message.sequence);",
+                  "  pm.environment.set('branch_a2_regen_id', json.assistant_message.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.13 POST .../regenerate/stream (SSE Regenerate Turn 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages/{{branch_a2_regen_id}}/regenerate/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages",
+                "{{branch_a2_regen_id}}",
+                "regenerate",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('SSE regenerate emits valid stream and new assistant_message_id', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const { events, meta } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_branch')",
+                  "  );",
+                  "  pm.expect(meta.user_message_id).to.eql(pm.environment.get('branch_u2_id'));",
+                  "  pm.expect(meta.assistant_message_id).to.not.eql(pm.environment.get('branch_a2_regen_id'));",
+                  "  const tokens = events.filter(e => e.event === 'token');",
+                  "  pm.expect(tokens.length).to.be.at.least(1);",
+                  "  pm.environment.set('branch_a2_sse_regen_id', meta.assistant_message_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.14 POST /api/v1/conversations/{{conv_id_branch}}/messages (Edit & Branch Turn 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Edited Turn 1 prompt from Newman\",\n  \"edit_message_id\": \"{{branch_u1_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Edit & branch truncates old turns and persists new branch turn', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.user_message.id, 'edited_user_msg_id');",
+                  "  H.assertUuid(json.assistant_message.id, 'edited_assistant_msg_id');",
+                  "  pm.expect(json.user_message.id).to.not.eql(pm.environment.get('branch_u1_id'));",
+                  "  pm.expect(json.user_message.content).to.eql('Edited Turn 1 prompt from Newman');",
+                  "  pm.expect(json.assistant_message.sequence).to.be.above(json.user_message.sequence);",
+                  "  pm.environment.set('edited_user_msg_id', json.user_message.id);",
+                  "  pm.environment.set('edited_assistant_msg_id', json.assistant_message.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.15 GET /api/v1/conversations/{{conv_id_branch}}/messages (Verify Branch Truncation)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Branch history contains only the 2 post-edit messages in monotonic order', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.total).to.eql(2);",
+                  "  pm.expect(json.items).to.have.lengthOf(2);",
+                  "  pm.expect(json.items[0].id).to.eql(pm.environment.get('edited_user_msg_id'));",
+                  "  pm.expect(json.items[1].id).to.eql(pm.environment.get('edited_assistant_msg_id'));",
+                  "  pm.expect(json.items[1].sequence).to.be.above(json.items[0].sequence);",
+                  "  const staleIds = [",
+                  "    pm.environment.get('branch_u1_id'),",
+                  "    pm.environment.get('branch_a1_id'),",
+                  "    pm.environment.get('branch_u2_id'),",
+                  "    pm.environment.get('branch_a2_id'),",
+                  "    pm.environment.get('branch_a2_regen_id'),",
+                  "    pm.environment.get('branch_a2_sse_regen_id')",
+                  "  ];",
+                  "  for (const m of json.items) {",
+                  "    pm.expect(staleIds).to.not.include(m.id);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.16 POST .../messages (Negative: Edit Assistant Message -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Cannot edit assistant message\",\n  \"edit_message_id\": \"{{edited_assistant_msg_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Editing an assistant message returns 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.17 POST .../messages (Negative: Edit Missing Message -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_branch}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_branch}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Missing edit target\",\n  \"edit_message_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Editing a non-existent message returns 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.18 GET /api/v1/conversations/{{conv_id_1}}/messages (Verify Primary Conv Integrity)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Primary conversation retains all 14 turns, rich_blocks, and feedback=\"up\"', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.total).to.eql(14);",
+                  "  pm.expect(json.items).to.have.lengthOf(14);",
+                  "  let prevSeq = 0;",
+                  "  for (const m of json.items) {",
+                  "    pm.expect(m.sequence).to.be.above(prevSeq);",
+                  "    prevSeq = m.sequence;",
+                  "  }",
+                  "  const fbMsg = json.items.find(m => m.id === pm.environment.get('sse_assistant_msg_id'));",
+                  "  pm.expect(fbMsg, 'sse_assistant_msg_id present').to.be.an('object');",
+                  "  pm.expect(fbMsg.feedback).to.eql('up');",
+                  "  const allBlocks = json.items.flatMap(m => Array.isArray(m.rich_blocks) ? m.rich_blocks : []);",
+                  "  const types = new Set(allBlocks.map(b => b.type));",
+                  "  pm.expect(types.has('choices'), 'choices persisted in conv_id_1').to.eql(true);",
+                  "  if ((pm.environment.get('mode') || 'mock') === 'mock') {",
+                  "    pm.expect(types.has('chart'), 'chart persisted in conv_id_1').to.eql(true);",
+                  "    pm.expect(types.has('image'), 'image persisted in conv_id_1').to.eql(true);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05_Security_Isolation_And_RateLimits",
+      "item": [
+        {
+          "name": "05.1 POST /api/v1/auth/register (User B)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_auth_01}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_b_email}}\",\n  \"username\": \"Newman User B\",\n  \"password\": \"{{user_b_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.environment.get('run_id');",
+                  "pm.environment.set('user_b_email', `newman-b-${runId}@example.com`);",
+                  "pm.environment.set('user_b_password', 'NewmanPassB123!');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Registers User B with 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.user.id, 'user_b_id');",
+                  "  pm.environment.set('user_b_token', json.access_token);",
+                  "  pm.environment.set('user_b_id', json.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.2 GET /api/v1/conversations/{{conv_id_1}} (Cross-User -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET conversation returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.3 PATCH /api/v1/conversations/{{conv_id_1}} (Cross-User -> 404)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hijacked Title\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('PATCH conversation returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.4 DELETE /api/v1/conversations/{{conv_id_1}} (Cross-User -> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('DELETE conversation returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.5 GET /api/v1/conversations/{{conv_id_1}}/messages (Cross-User -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET messages returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.6 GET /api/v1/conversations/{{conv_id_1}}/export?format=md (Cross-User -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/export?format=md",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "md"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET export returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.7 POST /api/v1/conversations/{{conv_id_1}}/messages (Cross-User -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Cross-user injection attempt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('POST sync message returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8 POST /api/v1/conversations/{{conv_id_1}}/messages/stream (Cross-User -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_1}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_1}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Cross-user SSE injection attempt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('POST SSE message returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.9 POST /api/v1/auth/login (Rate-Limit 429 Exhaustion Loop)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Forwarded-For",
+                "value": "{{xff_rate_limit_05}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ratelimit-probe@example.com\",\n  \"password\": \"WrongPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const prev = parseInt(pm.environment.get('rl_attempt') || '0', 10);",
+                  "pm.environment.set('rl_attempt', String(prev + 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "const attempt = parseInt(pm.environment.get('rl_attempt') || '1', 10);",
+                  "const maxAllowed = parseInt(pm.environment.get('rate_limit_auth_max') || '20', 10);",
+                  "",
+                  "if (attempt <= maxAllowed) {",
+                  "  pm.test(`Auth attempt ${attempt}/${maxAllowed} allowed (401 bad creds) with decrementing X-RateLimit-Remaining`, function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    H.assertErrorEnvelope('UNAUTHORIZED');",
+                  "    const rl = H.assertRateLimitHeaders(false);",
+                  "    pm.expect(rl.limit).to.eql(maxAllowed);",
+                  "    pm.expect(rl.remaining).to.eql(maxAllowed - attempt);",
+                  "  });",
+                  "  pm.execution.setNextRequest('05.9 POST /api/v1/auth/login (Rate-Limit 429 Exhaustion Loop)');",
+                  "} else if (attempt === maxAllowed + 1) {",
+                  "  pm.test(`Auth attempt ${attempt} triggers 429 RATE_LIMIT_EXCEEDED with Retry-After`, function () {",
+                  "    pm.response.to.have.status(429);",
+                  "    H.assertErrorEnvelope('RATE_LIMIT_EXCEEDED');",
+                  "    const rl = H.assertRateLimitHeaders(true);",
+                  "    pm.expect(rl.limit).to.eql(maxAllowed);",
+                  "    pm.expect(rl.remaining).to.eql(0);",
+                  "  });",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "  pm.execution.setNextRequest(null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('run_id')) {",
+          "  const ts = Date.now().toString();",
+          "  const suffix = Math.random().toString(16).slice(2, 8);",
+          "  const runId = `${ts}-${suffix}`;",
+          "  pm.environment.set('run_id', runId);",
+          "  const oct3 = 10 + Math.floor(Math.random() * 230);",
+          "  const oct4a = 10 + Math.floor(Math.random() * 100);",
+          "  const oct4b = 150 + Math.floor(Math.random() * 95);",
+          "  pm.environment.set('xff_auth_01', `10.240.${oct3}.${oct4a}`);",
+          "  pm.environment.set('xff_rate_limit_05', `10.240.${oct3}.${oct4b}`);",
+          "}",
+          "const runId = pm.environment.get('run_id');",
+          "const slug = (pm.info.requestName || 'req')",
+          "  .toLowerCase()",
+          "  .replace(/[^a-z0-9]+/g, '-')",
+          "  .replace(/^-+|-+$/g, '')",
+          "  .slice(0, 32) || 'req';",
+          "const rand = Math.random().toString(16).slice(2, 10);",
+          "const reqId = `newman-${runId}-${slug}-${Date.now()}-${rand}`;",
+          "pm.request.headers.upsert({ key: 'X-Request-ID', value: reqId });",
+          "pm.variables.set('current_request_id', reqId);",
+          "",
+          "if (!pm.collectionVariables.get('_helpers_src')) {",
+          "  const helpersSrc = `({",
+          "    UUID_RE: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,",
+          "    assertUuid: function (val, label) {",
+          "      pm.expect(val, label + ' must be UUID').to.be.a('string').and.match(this.UUID_RE);",
+          "    },",
+          "    assertErrorEnvelope: function (expectedCode) {",
+          "      const json = pm.response.json();",
+          "      pm.expect(json, 'error envelope').to.be.an('object');",
+          "      pm.expect(json.detail, 'error detail').to.be.a('string').and.not.be.empty;",
+          "      pm.expect(json.code, 'error code').to.eql(expectedCode);",
+          "      pm.expect(json.request_id, 'error request_id').to.eql(pm.variables.get('current_request_id'));",
+          "      return json;",
+          "    },",
+          "    assertRateLimitHeaders: function (expectRetryAfter) {",
+          "      const limit = pm.response.headers.get('X-RateLimit-Limit');",
+          "      const remaining = pm.response.headers.get('X-RateLimit-Remaining');",
+          "      const reset = pm.response.headers.get('X-RateLimit-Reset');",
+          "      pm.expect(limit, 'X-RateLimit-Limit').to.match(/^\\\\d+$/);",
+          "      pm.expect(remaining, 'X-RateLimit-Remaining').to.match(/^\\\\d+$/);",
+          "      pm.expect(reset, 'X-RateLimit-Reset').to.match(/^\\\\d+$/);",
+          "      if (expectRetryAfter) {",
+          "        const retryAfter = pm.response.headers.get('Retry-After');",
+          "        pm.expect(retryAfter, 'Retry-After').to.match(/^\\\\d+$/);",
+          "        pm.expect(parseInt(retryAfter, 10)).to.be.above(0);",
+          "      }",
+          "      return {",
+          "        limit: parseInt(limit, 10),",
+          "        remaining: parseInt(remaining, 10),",
+          "        reset: parseInt(reset, 10)",
+          "      };",
+          "    },",
+          "    parseSseEvents: function (rawText) {",
+          "      const normalized = (rawText || '').replace(/\\\\r\\\\n/g, '\\\\n').replace(/\\\\r/g, '\\\\n');",
+          "      const blocks = normalized.split('\\\\n\\\\n').map(b => b.trim()).filter(Boolean);",
+          "      const events = [];",
+          "      for (const block of blocks) {",
+          "        let eventName = 'message';",
+          "        let id = null;",
+          "        const dataLines = [];",
+          "        for (const line of block.split('\\\\n')) {",
+          "          if (line.startsWith(':')) continue;",
+          "          if (line.startsWith('event:')) {",
+          "            eventName = line.slice(6).trim();",
+          "          } else if (line.startsWith('id:')) {",
+          "            id = line.slice(3).trim();",
+          "          } else if (line.startsWith('data:')) {",
+          "            dataLines.push(line.slice(5).trimStart());",
+          "          }",
+          "        }",
+          "        if (dataLines.length > 0) {",
+          "          const rawData = dataLines.join('\\\\n');",
+          "          let parsed = rawData;",
+          "          try { parsed = JSON.parse(rawData); } catch (e) {}",
+          "          events.push({ event: eventName, id: id, data: parsed });",
+          "        }",
+          "      }",
+          "      return events;",
+          "    },",
+          "    assertSseCoreInvariants: function (rawText, expectedConvId) {",
+          "      const ct = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+          "      pm.expect(ct, 'SSE Content-Type').to.include('text/event-stream');",
+          "      pm.expect(pm.response.headers.get('X-Accel-Buffering'), 'X-Accel-Buffering').to.eql('no');",
+          "      pm.expect((pm.response.headers.get('Cache-Control') || '').toLowerCase(), 'Cache-Control').to.include('no-cache');",
+          "      const events = this.parseSseEvents(rawText);",
+          "      pm.expect(events.length, 'SSE event count').to.be.at.least(3);",
+          "      pm.expect(events[0].event, 'first SSE event must be meta').to.eql('meta');",
+          "      pm.expect(events[events.length - 1].event, 'last SSE event must be done').to.eql('done');",
+          "      const meta = events[0].data;",
+          "      pm.expect(meta.conversation_id).to.eql(expectedConvId);",
+          "      pm.expect(meta.conversation_title).to.be.a('string').and.not.be.empty;",
+          "      this.assertUuid(meta.user_message_id, 'meta.user_message_id');",
+          "      this.assertUuid(meta.assistant_message_id, 'meta.assistant_message_id');",
+          "      pm.expect(meta.model).to.be.a('string').and.not.be.empty;",
+          "      const done = events[events.length - 1].data;",
+          "      pm.expect(done.message_id).to.eql(meta.assistant_message_id);",
+          "      pm.expect(done.is_stopped).to.eql(false);",
+          "      pm.expect(done.usage).to.be.an('object');",
+          "      pm.expect(done.usage.prompt_tokens).to.be.a('number').and.at.least(1);",
+          "      pm.expect(done.usage.eval_tokens).to.be.a('number').and.at.least(1);",
+          "      pm.expect(done.usage.ttft_ms).to.be.a('number').and.at.least(0);",
+          "      pm.expect(done.usage.tokens_per_sec).to.be.a('number').and.at.least(0);",
+          "      pm.expect(['hit', 'miss']).to.include(done.usage.cache_status);",
+          "      const errorEvents = events.filter(e => e.event === 'error');",
+          "      pm.expect(errorEvents.length, 'no SSE error events').to.eql(0);",
+          "      return { events, meta, done };",
+          "    },",
+          "    assertChartPayload: function (payload) {",
+          "      pm.expect(['bar', 'line', 'area', 'pie']).to.include(payload.chart_type);",
+          "      pm.expect(payload.title).to.be.a('string').and.not.be.empty;",
+          "      pm.expect(payload.x_key).to.be.a('string').and.not.be.empty;",
+          "      pm.expect(payload.series).to.be.an('array').and.not.be.empty;",
+          "      pm.expect(payload.data).to.be.an('array').and.not.be.empty;",
+          "    },",
+          "    assertImageSvgPayload: function (payload) {",
+          "      pm.expect(payload.alt).to.be.a('string').and.not.be.empty;",
+          "      pm.expect(payload.svg).to.be.a('string').and.include('<svg');",
+          "    },",
+          "    assertChoicesItems: function (items) {",
+          "      pm.expect(items).to.be.an('array').and.not.be.empty;",
+          "      for (const item of items) {",
+          "        pm.expect(item.id).to.be.a('string').and.not.be.empty;",
+          "        pm.expect(item.label).to.be.a('string').and.not.be.empty;",
+          "        pm.expect(item.prompt).to.be.a('string').and.not.be.empty;",
+          "      }",
+          "    }",
+          "  })`;",
+          "  pm.collectionVariables.set('_helpers_src', helpersSrc);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.method !== 'OPTIONS') {",
+          "  const expectedReqId = pm.variables.get('current_request_id');",
+          "  pm.test('Gateway echoes exact X-Request-ID header', function () {",
+          "    pm.expect(pm.response.headers.get('X-Request-ID')).to.eql(expectedReqId);",
+          "  });",
+          "}",
+          "const maxTimeout = parseInt(pm.environment.get('request_timeout_ms') || '15000', 10);",
+          "pm.test('Response time is within environment bound', function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(maxTimeout);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": []
+}
