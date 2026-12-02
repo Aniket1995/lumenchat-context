@@ -30,7 +30,8 @@ cd lumenchat-backend
 # Run with deterministic offline MockLLMProvider (no GPU/Ollama required)
 LLM_PROVIDER=mock docker compose --profile app up --build -d
 
-# Or run against local host Ollama (gemma4:e2b)
+# Or run against local host Ollama (after `ollama pull gemma4:e2b`;
+# on Linux, bind host Ollama with `OLLAMA_HOST=0.0.0.0:11434 ollama serve`)
 # docker compose --profile app up --build -d
 
 # Seed demo user & rich sample conversation (idempotent)
