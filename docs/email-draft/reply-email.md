@@ -15,7 +15,7 @@ Thank you for the opportunity to work on the Fullstack ChatGPT Clone assignment.
 * **Voiceover Demo Walkthrough (Google Drive):** https://drive.google.com/file/d/18MX3WAXSpKY408Jq8b-GL0c1OZ6poWNH/view?usp=sharing *(full walkthrough with voiceover narration)*
 * **Backend (`FastAPI` + `PostgreSQL 16` + `Redis 7` + `Ollama`):** https://github.com/Aniket1995/lumenchat-backend
 * **Frontend (`React 18` + `TypeScript` + `Material UI v6`):** https://github.com/Aniket1995/lumenchat-frontend
-* *(Context / SDLC Archive — optional if shared publicly: https://github.com/Aniket1995/lumenchat-context)*
+* **Context & SDLC Archive (`HLDs`, `Diagrams`, `Docker Compose`, `Newman Suite`):** https://github.com/Aniket1995/lumenchat-context
 
 ### Quick Docker Compose Verification
 

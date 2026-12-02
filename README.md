@@ -1,8 +1,8 @@
 # LumenChat — Context Engineering & Agentic SDLC Archive
 
-This repository preserves the **spec-driven context engineering, planning, verification audits, and testing harness** behind **LumenChat** (`lumenchat-backend` & upcoming `lumenchat-frontend`).
+This repository preserves the **spec-driven context engineering, planning, verification audits, and testing harness** behind **LumenChat** ([lumenchat-backend](https://github.com/Aniket1995/lumenchat-backend) & [lumenchat-frontend](https://github.com/Aniket1995/lumenchat-frontend)).
 
-Kept private during development (containing assignment source documents and raw iterative worklogs) and structured so it can be shared cleanly during technical walkthroughs.
+Structured for transparent technical walkthroughs alongside the assignment submission.
 
 ---
 
