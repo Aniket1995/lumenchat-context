@@ -156,3 +156,4 @@
   - [x] Generate formatted assignment submission reply email draft in `docs/email-draft/reply-email.md`.
   - [x] Attach Google Drive demo video link (`https://drive.google.com/file/d/1WogAp7oa1xggCR3m440CNTRuqplLGWRz/view?usp=sharing`) and silent-recording feature walkthrough to `docs/email-draft/reply-email.md`, `README.md`, `backend/README.md`, `frontend/README.md`, and `lumenchat-context`.
   - [x] Add full Ollama (`gemma4:e2b`, Linux `OLLAMA_HOST=0.0.0.0:11434`, `systemd`, `ufw`) and `LLM_PROVIDER=mock` setup instructions to `backend/README.md` (and `docs/email-draft/reply-email.md`), sync `lumenchat-context`, and push to GitHub.
+  - [x] Update initial context in `docs/email-draft/reply-email.md` (keeping all draft details) and `README.md` / `backend/README.md` / `frontend/README.md` with the voiceover demo link (`https://drive.google.com/file/d/18MX3WAXSpKY408Jq8b-GL0c1OZ6poWNH/view?usp=sharing`) and push to GitHub.

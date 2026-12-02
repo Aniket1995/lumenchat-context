@@ -6,16 +6,15 @@
 
 Hi `[Recipient Name / Hiring Team]`,
 
-Thank you for the opportunity to work on the Fullstack ChatGPT Clone assignment. I have completed **LumenChat** and pushed all repositories along with a screen-recorded walkthrough, setup instructions, environment configuration, architecture & trade-off documentation, UI screenshots, Docker Compose orchestration, and verified architecture diagrams (`B1`–`B5`, `F1`–`F4`).
+Thank you for the opportunity to work on the Fullstack ChatGPT Clone assignment. I have completed **LumenChat** and pushed all repositories along with a **voiceover demo walkthrough** ([watch voiceover demo on Google Drive](https://drive.google.com/file/d/18MX3WAXSpKY408Jq8b-GL0c1OZ6poWNH/view?usp=sharing)), setup instructions, environment configuration, architecture & trade-off documentation, UI screenshots, Docker Compose orchestration, and verified architecture diagrams (`B1`–`B5`, `F1`–`F4`).
 
 ---
 
-## GitHub Repositories & Demo Recording
+## GitHub Repositories & Voiceover Demo
 
+* **Voiceover Demo Walkthrough (Google Drive):** https://drive.google.com/file/d/18MX3WAXSpKY408Jq8b-GL0c1OZ6poWNH/view?usp=sharing *(full walkthrough with voiceover narration)*
 * **Backend (`FastAPI` + `PostgreSQL 16` + `Redis 7` + `Ollama`):** https://github.com/Aniket1995/lumenchat-backend
 * **Frontend (`React 18` + `TypeScript` + `Material UI v6`):** https://github.com/Aniket1995/lumenchat-frontend
-* **Demo Video Walkthrough (Google Drive):** https://drive.google.com/file/d/1WogAp7oa1xggCR3m440CNTRuqplLGWRz/view?usp=sharing  
-  *(Note: My microphone was unavailable while recording, so the video has no voiceover. A high-level summary of every feature demonstrated in the app is outlined below for easy reference.)*
 * *(Context / SDLC Archive — optional if shared publicly: https://github.com/Aniket1995/lumenchat-context)*
 
 ### Quick Docker Compose Verification
