@@ -3324,6 +3324,744 @@
       ]
     },
     {
+      "name": "04b_Attachments_Vision_And_PDF",
+      "item": [
+        {
+          "name": "04b.1 POST /api/v1/attachments (Upload PNG -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "newman/fixtures/sample.png"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Upload PNG returns 201 with image metadata and dimensions', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'att_img_id');",
+                  "  pm.expect(json.kind).to.eql('image');",
+                  "  pm.expect(json.filename).to.eql('sample.png');",
+                  "  pm.expect(json.mime_type).to.eql('image/png');",
+                  "  pm.expect(json.size_bytes).to.be.a('number').and.above(0);",
+                  "  pm.expect(json.width).to.be.a('number').and.above(0);",
+                  "  pm.expect(json.height).to.be.a('number').and.above(0);",
+                  "  pm.environment.set('att_img_id', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.2 POST /api/v1/attachments (Upload 2-Page PDF -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "newman/fixtures/sample.pdf"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Upload 2-page PDF returns 201 with page_count and extracted text count', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'att_pdf_id');",
+                  "  pm.expect(json.kind).to.eql('pdf');",
+                  "  pm.expect(json.filename).to.eql('sample.pdf');",
+                  "  pm.expect(json.mime_type).to.eql('application/pdf');",
+                  "  pm.expect(json.page_count).to.eql(2);",
+                  "  pm.expect(json.is_scanned).to.eql(false);",
+                  "  pm.expect(json.extracted_char_count).to.be.a('number').and.above(0);",
+                  "  pm.environment.set('att_pdf_id', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.3 POST /api/v1/attachments (Negative: Spoofed PNG Magic Bytes -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "newman/fixtures/spoofed.png"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Spoofed PNG payload is rejected with 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.4 POST /api/v1/attachments (Upload Draft PNG for Delete -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "newman/fixtures/sample.png"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Upload draft PNG returns 201 and saves att_draft_id', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'att_draft_id');",
+                  "  pm.expect(json.kind).to.eql('image');",
+                  "  pm.environment.set('att_draft_id', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.5 DELETE /api/v1/attachments/{{att_draft_id}} (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_draft_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_draft_id}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Delete draft attachment returns 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.6 GET /api/v1/attachments/{{att_draft_id}}/content (Post-Delete -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_draft_id}}/content",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_draft_id}}",
+                "content"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Deleted draft attachment content returns 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.7 GET /api/v1/attachments/{{att_img_id}}/content (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_img_id}}/content",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_img_id}}",
+                "content"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET image attachment content returns 200 with image/png and nosniff', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ct = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+                  "  pm.expect(ct).to.include('image/png');",
+                  "  const nosniff = (pm.response.headers.get('X-Content-Type-Options') || '').toLowerCase();",
+                  "  pm.expect(nosniff).to.eql('nosniff');",
+                  "  const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "  pm.expect(cd).to.include('inline').and.include('sample.png');",
+                  "  pm.expect(pm.response.responseSize).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.8 GET /api/v1/attachments/{{att_pdf_id}}/text (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_pdf_id}}/text",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_pdf_id}}",
+                "text"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET PDF attachment text returns 200 with 2 pages and Page 1 text', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('att_pdf_id'));",
+                  "  pm.expect(json.page_count).to.eql(2);",
+                  "  pm.expect(json.is_scanned).to.eql(false);",
+                  "  pm.expect(json.extracted_char_count).to.be.above(0);",
+                  "  pm.expect(json.extracted_text).to.include('LumenChat Page 1 Architecture Overview');",
+                  "  pm.expect(json.extracted_text).to.include('LumenChat Page 2 Telemetry Summary');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.9 GET /api/v1/attachments/{{att_img_id}}/text (Negative: Non-PDF -> 422)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_img_id}}/text",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_img_id}}",
+                "text"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET /text on PNG image returns 422 VALIDATION_ERROR', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  H.assertErrorEnvelope('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.10 POST /api/v1/conversations (Create Attachment Conv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Create attachment conversation returns 201 and saves conv_id_attach', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'conv_id_attach');",
+                  "  pm.expect(json.title).to.eql('New Chat');",
+                  "  pm.environment.set('conv_id_attach', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.11 POST /api/v1/conversations/{{conv_id_attach}}/messages/stream (Attachment-Only SSE Vision + PDF)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_attach}}/messages/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_attach}}",
+                "messages",
+                "stream"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"\",\n  \"attachment_ids\": [\n    \"{{att_img_id}}\",\n    \"{{att_pdf_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Attachment-only SSE Vision+PDF emits meta -> token -> done and auto-titles', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const { events, meta } = H.assertSseCoreInvariants(",
+                  "    pm.response.text(),",
+                  "    pm.environment.get('conv_id_attach')",
+                  "  );",
+                  "  pm.expect(meta.conversation_title.startsWith('Image: sample.png')).to.eql(true);",
+                  "  const tokens = events.filter(e => e.event === 'token');",
+                  "  pm.expect(tokens.length).to.be.at.least(1);",
+                  "  const fullText = tokens.map(t => (t.data && t.data.delta) ? t.data.delta : '').join('');",
+                  "  pm.expect(fullText.trim()).to.not.be.empty;",
+                  "  if (pm.environment.get('mode') === 'mock') {",
+                  "    pm.expect(fullText.toLowerCase()).to.include('image');",
+                  "    pm.expect(fullText).to.include('sample.pdf');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.12 POST /api/v1/conversations/{{conv_id_attach}}/messages (Sync Follow-Up PDF Question -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_attach}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_attach}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"What does Page 2 of the attached PDF mention?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Sync follow-up PDF question returns 200 ChatTurnResponse', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  H.assertRateLimitHeaders(false);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.user_message.id, 'user_message.id');",
+                  "  H.assertUuid(json.assistant_message.id, 'assistant_message.id');",
+                  "  pm.expect(json.user_message.role).to.eql('user');",
+                  "  pm.expect(json.assistant_message.role).to.eql('assistant');",
+                  "  pm.expect(json.assistant_message.sequence).to.be.above(json.user_message.sequence);",
+                  "  pm.expect(json.assistant_message.content).to.be.a('string').and.not.be.empty;",
+                  "  if (pm.environment.get('mode') === 'mock') {",
+                  "    pm.expect(json.assistant_message.content).to.include('sample.pdf');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.13 GET /api/v1/conversations/{{conv_id_attach}}/messages (Verify Persisted Attachments)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_attach}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_attach}}",
+                "messages"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Turn 1 user message persists 2 attachments (image + pdf)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.total).to.eql(4);",
+                  "  pm.expect(json.items).to.be.an('array').with.lengthOf(4);",
+                  "  const turn1User = json.items[0];",
+                  "  pm.expect(turn1User.role).to.eql('user');",
+                  "  pm.expect(turn1User.attachments).to.be.an('array').with.lengthOf(2);",
+                  "  const kinds = turn1User.attachments.map(a => a.kind);",
+                  "  pm.expect(kinds).to.include('image').and.include('pdf');",
+                  "  const ids = turn1User.attachments.map(a => a.id);",
+                  "  pm.expect(ids).to.include(pm.environment.get('att_img_id'));",
+                  "  pm.expect(ids).to.include(pm.environment.get('att_pdf_id'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b.14 GET /api/v1/conversations/{{conv_id_attach}}/export?format=md (Export With Attachments -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_a_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{conv_id_attach}}/export?format=md",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{conv_id_attach}}",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "md"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Markdown export includes attached sample.png and sample.pdf metadata', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ct = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+                  "  pm.expect(ct).to.include('text/markdown');",
+                  "  const body = pm.response.text();",
+                  "  pm.expect(body).to.include('sample.png');",
+                  "  pm.expect(body).to.include('sample.pdf');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "05_Security_Isolation_And_RateLimits",
       "item": [
         {
@@ -3727,6 +4465,243 @@
                 "exec": [
                   "const H = eval(pm.collectionVariables.get('_helpers_src'));",
                   "pm.test('POST SSE message returns 404 NOT_FOUND for cross-user access', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8b GET /api/v1/attachments/{{att_img_id}}/content (Cross-User -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_img_id}}/content",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_img_id}}",
+                "content"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET cross-user attachment content returns 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8c GET /api/v1/attachments/{{att_pdf_id}}/text (Cross-User -> 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_pdf_id}}/text",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_pdf_id}}",
+                "text"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('GET cross-user PDF text returns 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8d DELETE /api/v1/attachments/{{att_pdf_id}} (Cross-User -> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attachments/{{att_pdf_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{att_pdf_id}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('DELETE cross-user attachment returns 404 NOT_FOUND', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  H.assertErrorEnvelope('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8e POST /api/v1/conversations (User B Create Conv -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('User B creates own conversation for cross-user attachment test', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  H.assertUuid(json.id, 'user_b_conv_id');",
+                  "  pm.environment.set('user_b_conv_id', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.8f POST /api/v1/conversations/{{user_b_conv_id}}/messages (Cross-User Attachment -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_b_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/conversations/{{user_b_conv_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                "{{user_b_conv_id}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Cross-user attachment hijack\",\n  \"attachment_ids\": [\n    \"{{att_img_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const H = eval(pm.collectionVariables.get('_helpers_src'));",
+                  "pm.test('Attaching another user attachment returns 404 NOT_FOUND', function () {",
                   "  pm.response.to.have.status(404);",
                   "  H.assertErrorEnvelope('NOT_FOUND');",
                   "});"

@@ -37,6 +37,36 @@ flowchart LR
 
 > Deeper design trade-offs, security boundaries, known limitations, and the Phase 2 roadmap are documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
+### Architecture & Design Diagrams (`docs/diagrams/`)
+
+Browse the full visual gallery of exported Draw.io SVGs and Mermaid sources in **[docs/diagrams/README.md](./docs/diagrams/README.md)**:
+
+| Area | Diagram | Rendered SVG | Mermaid |
+| :--- | :--- | :--- | :--- |
+| **Backend** | Topology, Containers & 4-Layer Separation (`B1`) | [B1 SVG](./docs/diagrams/B1-backend-topology.mmd.drawio.svg) | [`.mmd`](./docs/diagrams/B1-backend-topology.mmd) |
+| **Backend** | PostgreSQL 16 Schema & Indexes (`B2`) | [B2 SVG](./docs/diagrams/B2-database-schema-er.mmd.drawio.svg) | [`.mmd`](./docs/diagrams/B2-database-schema-er.mmd) |
+| **Backend** | Auth, Rate Limiting & Fail-Open Cache (`B3`) | [B3 SVG](./docs/diagrams/B3-auth-and-cache-sequence.drawio.svg) | [`.mmd`](./docs/diagrams/B3-auth-and-cache-sequence.mmd) |
+| **Backend** | Multimodal Attachments, Tools & SSE Loop (`B4`) | [B4 SVG](./docs/diagrams/B4-multimodal-streaming-sequence.mmd.drawio.svg) | [`.mmd`](./docs/diagrams/B4-multimodal-streaming-sequence.mmd) |
+| **Backend** | Edit, Regenerate, Delete Cleanup & Export (`B5`) | [B5 SVG](./docs/diagrams/B5-edit-regenerate-cleanup-activity.drawio.svg) | [`.mmd`](./docs/diagrams/B5-edit-regenerate-cleanup-activity.mmd) |
+| **Frontend** | UI Component Hierarchy (`F1`) | [F1 SVG](./docs/diagrams/F1-ui-component-hierarchy.mmd.drawio.svg) | [`.mmd`](./docs/diagrams/F1-ui-component-hierarchy.mmd) |
+| **Frontend** | State Management & Data Flow (`F2`) | [F2 SVG](./docs/diagrams/F2-state-management-flow.drawio.svg) | [`.mmd`](./docs/diagrams/F2-state-management-flow.mmd) |
+| **Frontend** | Upload, Streaming & Blob Previews (`F3`) | [F3 SVG](./docs/diagrams/F3-upload-streaming-blob-sequence.drawio.svg) | [`.mmd`](./docs/diagrams/F3-upload-streaming-blob-sequence.mmd) |
+| **Frontend** | Error Recovery, Rollback & Abort (`F4`) | [F4 SVG](./docs/diagrams/F4-error-recovery-lifecycle.drawio.svg) | [`.mmd`](./docs/diagrams/F4-error-recovery-lifecycle.mmd) |
+
+<details>
+<summary>Preview Backend & Frontend Architecture Diagrams inline</summary>
+
+#### Backend Topology (`B1`)
+![Backend Topology](docs/diagrams/B1-backend-topology.mmd.drawio.svg)
+
+#### Frontend Component Hierarchy (`F1`)
+![Frontend Component Hierarchy](docs/diagrams/F1-ui-component-hierarchy.mmd.drawio.svg)
+
+#### Frontend State Management (`F2`)
+![Frontend State Management](docs/diagrams/F2-state-management-flow.drawio.svg)
+
+</details>
+
 ---
 
 ## Prerequisites

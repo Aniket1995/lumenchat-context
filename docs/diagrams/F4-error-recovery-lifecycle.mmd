@@ -1,0 +1,25 @@
+flowchart TD
+    Req["client.ts -> executeFetch(path, options)\nAttach Bearer JWT if present"] --> Resp{"response.ok?"}
+
+    Resp -- "200 / 201 / 204" --> SafeOut["Return JSON / Blob / ReadableStream"]
+    SafeOut --> Sanitize["Rich Rendering Safety\nMarkdownRenderer: rehype-sanitize + safe URLs\nImageBlock: DOMPurify.sanitize(svg) + isSafeImageUrl(url)"]
+    SafeOut --> SSEErr{"SSE event: error\nin readSSEStream()?"}
+
+    Resp -- "401 Unauthorized" --> AuthPath{"path in\nAUTH_EXEMPT_401_PATHS?\n(/auth/login, /auth/register)"}
+    AuthPath -- "Yes" --> FormErr["Keep form mounted\nThrow ApiClientError for inline Alert"]
+    AuthPath -- "No" --> SessionClear["handleUnauthorizedResponse()\n1. chatStreamStore.resetAll()\n2. authStore.clearToken()\n3. uiStore.setWorkspaceThemeMode(null)\n4. queryClient.clear()\n5. unauthorizedNavigator() -> /login"]
+
+    Resp -- "429 Rate Limit" --> RateLimit["handleRateLimitResponse()\ncomputeRetryAfterSeconds(Retry-After | X-RateLimit-Reset)\nuiStore.setRateLimitNotice() + Warning Snackbar"]
+    RateLimit --> TurnCheck
+
+    Resp -- "Other 4xx / 5xx\n(throw ApiClientError)" --> TurnCheck{"Inside\nexecuteChatTurn()?"}
+    SSEErr -- "Yes" --> MidStreamErr["invalidateTurnQueries(['messages', id], ...)\nrecordTurnFailure() saves lastFailedAction"]
+
+    TurnCheck -- "No (Non-chat caller)" --> CallerUI["Component handles ApiClientError\n(ProtectedRoute, ChatPage 404 card,\nSettingsDialog, ConversationItem, etc.)"]
+    TurnCheck -- "Yes: Pre-stream / Sync failure\n(!receivedStreamProgress)" --> Rollback["Restore previousMessagesSnapshot\nrecordTurnFailure() saves lastFailedAction"]
+    TurnCheck -- "Yes: Stream threw after\nreceivedStreamProgress" --> MidStreamErr
+
+    Rollback --> RetryBtn["Inline Alert + Retry Action\nReplays lastFailedAction (send | regenerate)"]
+    MidStreamErr --> RetryBtn
+
+    UserStop["User clicked Stop / Route Change"] --> AbortFlow["AbortController.abort()\n(stopGenerating polls invalidateQueries -> clearActiveTurn;\nbackend cancels upstream LLM -> persists is_stopped=true)"]

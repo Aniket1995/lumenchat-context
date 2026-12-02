@@ -1,0 +1,40 @@
+flowchart LR
+    API["REST & SSE Backend API\n(/api/v1/*)"]
+
+    subgraph TQ["1. Server Cache (TanStack Query)"]
+        Q_Auth["['me'], ['settings'], ['models']"]
+        Q_Convs["['conversations']\n(Sidebar pagination + search/date filters)"]
+        Q_Msgs["['conversation', id] & ['messages', id]\n(Chronological history & auto-title)"]
+    end
+
+    subgraph Z_AuthUI["2. Auth & Global UI Stores (Zustand)"]
+        S_Auth["useAuthStore\ntoken <-> localStorage('auth_token')"]
+        S_UI["useUiStore\nauthThemeMode, workspaceThemeMode,\nsnackbar, rateLimitNotice, drawers, settingsOpen"]
+    end
+
+    subgraph Orch["3. Turn Orchestrator (Hooks)"]
+        H_Turn["useChatActions & executeChatTurn\n(SSE vs Sync, Snapshot/Rollback,\nCache Sync, Stop & Retry)"]
+    end
+
+    subgraph Z_Stream["4. Active Turn & Stream Store (Zustand: useChatStreamStore)"]
+        S_Live["isStreaming, isPendingSync,\npendingUserMessage, streamContent,\nstreamThinking, toolSteps, richBlocks, choices"]
+        S_Ctrl["abortController, editTarget,\nlastFailedAction, inSessionReasoningByMsgId"]
+    end
+
+    subgraph LocalHooks["5. Ephemeral Component & Hook State"]
+        H_Drafts["useDraftAttachments\n(draftAttachments[], isUploading, readyAttachmentIds)"]
+        H_ImgBlob["AuthAttachmentImage\n(fetchAttachmentBlob -> URL.createObjectURL\n+ unmount/id-change revokeObjectURL)"]
+        H_Pdf["PdfPreviewDialog\n(fetchAttachmentText on open;\nfetchAttachmentBlob + triggerBlobDownload on click)"]
+    end
+
+    API -- "apiRequest / apiUploadFile" --> TQ
+    API -- "apiStreamFetch -> readSSEStream" --> H_Turn
+    API -- "sendMessageSync / regenerateMessageSync" --> H_Turn
+    H_Turn -- "beginStream / SSE events / clearActiveTurn" --> Z_Stream
+    H_Turn -- "invalidateTurnQueries / snapshotAndTruncateMessages" --> Q_Msgs
+    H_Turn -- "seedCreatedConversationCache /\nupdateCachedConversationTitle / invalidateQueries" --> Q_Convs
+    S_Auth -- "Authorization: Bearer JWT" --> API
+    Q_Auth -- "sync settings.theme_mode" --> S_UI
+    H_Drafts -- "attachmentIds + attachments" --> H_Turn
+    API -- "apiDownloadBlob" --> H_ImgBlob
+    API -- "fetchAttachmentText / apiDownloadBlob" --> H_Pdf

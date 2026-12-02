@@ -146,6 +146,53 @@
 
 ---
 
+## Phase B5 — Multimodal Image Vision (`gemma4:e2b`) & PDF Context Attachments
+
+### Task B5.1 — Dependencies, Storage Config, `Attachment` ORM & Alembic Migration
+- [x] **B5.1.1** Add `python-multipart`, `pillow`, and `pypdf` to `backend/pyproject.toml` (`uv sync --dev`), and add attachment settings to `app/core/config.py` and `backend/.env.example`:
+  - `ATTACHMENT_STORAGE_DIR` (default `./uploads`, Docker `/app/uploads`)
+  - `MAX_ATTACHMENT_BYTES` (`10485760` / 10 MB), `MAX_ATTACHMENTS_PER_MESSAGE` (`4`)
+  - `MAX_PDF_STORED_CHARS` (`40000`), `MAX_PDF_CONTEXT_CHARS` (`12000`)
+  - `IMAGE_VISION_MAX_EDGE_PX` (`1024`), `MAX_VISION_HISTORY_TURNS` (`2`)
+- [x] **B5.1.2** Wire named volume `uploads_data:/app/uploads` and `ATTACHMENT_STORAGE_DIR=/app/uploads` on `backend` in root `docker-compose.yml` (ensuring `appuser` owns `/app/uploads` in `backend/Dockerfile` or startup).
+- [x] **B5.1.3** Implement `app/models/attachment.py` (`Attachment` ORM: `id`, `user_id` FK `users.id` CASCADE, `conversation_id` nullable FK `conversations.id` CASCADE, `message_id` nullable FK `messages.id` CASCADE, `kind` `'image'|'pdf'`, `filename`, `mime_type`, `size_bytes`, `storage_key`, `width`, `height`, `page_count`, `extracted_text`, `created_at`) and add `Message.attachments` relationship (`order_by="Attachment.created_at.asc()"`).
+- [x] **B5.1.4** Generate Alembic migration `alembic/versions/0002_attachments.py` and verify `alembic upgrade head` / `downgrade` cleanly on PostgreSQL 16.
+- [x] **B5.1.T (Unit & Schema Tests):**
+  - `tests/unit/repositories/test_attachment_model_and_repo.py`: `Attachment` defaults, `ON DELETE CASCADE` on `User`/`Conversation`/`Message`, `Message.attachments` eager loading, and `user_id` isolation (`404` on foreign access).
+
+### Task B5.2 — Attachment Upload, Processing, Extraction & Serving Endpoints
+- [x] **B5.2.1** Implement `app/schemas/attachment.py` (`AttachmentOut` with `is_scanned: bool`, `extracted_char_count: int`, `AttachmentTextOut` for PDF text preview) and update `app/schemas/message.py` (`SendMessageRequest.attachment_ids`, allowing empty `content` when `attachment_ids` is non-empty; `MessageOut.attachments`).
+- [x] **B5.2.2** Implement `app/repositories/attachment_repository.py` (`create`, `get_by_id_for_user`, `get_many_for_user`, `link_to_message`, `list_storage_keys_for_conversation`, `delete_for_user`).
+- [x] **B5.2.3** Implement `app/services/attachment_service.py`:
+  - Validate file size (`<= MAX_ATTACHMENT_BYTES`) and **magic bytes + MIME** (`image/png`, `image/jpeg`, `image/webp`, `application/pdf`; reject spoofed extensions/HTML/SVG with `415`/`422`).
+  - Sanitize stored display filename (`<= 255` chars, strip path separators/control chars).
+  - Images: validate via `Pillow` (`Image.verify()` + `exif_transpose`), capture `width`/`height`, and implement `encode_image_for_vision()` resizing max edge to `IMAGE_VISION_MAX_EDGE_PX` (`1024px`) as base64 for Ollama.
+  - PDFs: parse via `pypdf.PdfReader`, extract per-page text bounded by `MAX_PDF_STORED_CHARS`, compute `page_count`, and flag `is_scanned=True` when extracted text is empty.
+  - Persist raw bytes safely under `ATTACHMENT_STORAGE_DIR/{user_id}/{attachment_id}.{ext}` and delete files cleanly on `delete_attachment` / conversation deletion.
+- [x] **B5.2.4** Implement `app/api/v1/endpoints/attachments.py` and register router in `app/api/v1/router.py`:
+  - `POST /api/v1/attachments` (`201`, `rate_limit_chat` + `get_current_user`)
+  - `GET /api/v1/attachments/{attachment_id}/content` (`200` binary stream with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=3600`, `404` on foreign/missing)
+  - `GET /api/v1/attachments/{attachment_id}/text` (`200` `AttachmentTextOut`)
+  - `DELETE /api/v1/attachments/{attachment_id}` (`204`, deletes unlinked draft attachment)
+- [x] **B5.2.T (Unit & Integration Tests):**
+  - `tests/unit/services/test_attachment_service.py`: Magic-byte spoofing rejection, `>10MB` rejection, Pillow EXIF/resize to `<=1024px`, `pypdf` multi-page extraction + char cap + empty scanned PDF flag.
+  - `tests/integration/api/v1/test_attachments_api.py`: Upload PNG/JPEG/WEBP/PDF (`201`), invalid MIME (`422`), content & text retrieval (`200`), cross-user `404` IDOR isolation, unauthenticated `401`, draft delete (`204`).
+
+### Task B5.3 — Multimodal LLM History, Vision Streaming, Edit/Regenerate/Export & Coverage Gate
+- [x] **B5.3.1** Extend `LLMMessage` (`app/llm/base.py`) with `images: list[str] | None = None` and update `OllamaProvider._serialize_message` (`app/llm/ollama_provider.py`) to send `"images": message.images` on user messages.
+- [x] **B5.3.2** Update `MockLLMProvider` (`app/llm/mock_provider.py`) to detect `message.images` and `[Attached PDF:` context deterministically for offline unit/integration tests and CI.
+- [x] **B5.3.3** Update `app/services/chat_helpers.py`, `app/repositories/message_repository.py`, and `app/services/chat_stream_service.py` (keeping `chat_stream_service.py` strictly **`< 500` LOC**):
+  - Validate & link `payload.attachment_ids` onto the created `user` `Message` (enforcing `MAX_ATTACHMENTS_PER_MESSAGE = 4`, unlinked or same-conversation ownership, and normalized default prompt when `content` is empty).
+  - Hydrate `build_llm_history` with `[Attached PDF: ...]` bounded text (`MAX_PDF_CONTEXT_CHARS`) and base64 resized vision images on the latest `MAX_VISION_HISTORY_TURNS` (`2`) image turns.
+  - Ensure **Edit & Resend** and **Regenerate** preserve/update attachments cleanly (`selectinload(Message.attachments)`).
+  - Update `app/services/export_service.py` so `.md` and `.json` exports include attachment metadata (`filename`, `kind`, `page_count`).
+- [x] **B5.3.T (Integration, Live Ollama & Phase B5 Coverage Gate):**
+  - `tests/integration/api/v1/test_chat_attachments_api.py`: SSE & Sync chat with PNG image + multi-page PDF, follow-up turn referencing earlier PDF, attachment-only send, Edit & Resend, Regenerate, cross-user attachment hijack `404`, and `.md`/`.json` export.
+  - Add `@pytest.mark.live_ollama` vision & PDF smoke test in `tests/integration/api/v1/test_live_ollama_api.py` against `gemma4:e2b`.
+  - Run `cd backend && uv run ruff check app tests && uv run pytest -m "not live_ollama" --ignore=tests/integration/test_deployed_docker_api.py --cov=app --cov-report=term-missing --cov-fail-under=85`, plus verify `< 500` LOC across all `backend/app/` files.
+
+---
+
 ## Integration Test Bugs / Spikes (2026-12-02)
 
 **Verification Context & Commands Executed:**
@@ -197,3 +244,9 @@
 3. **Logging Coverage Gap Remediation Completed (`2026-12-02`):**
    - Added structured JSON logging (`HTTP <method> <path> -> <status> (duration_ms=...)`, `AppException`/`HTTPException`/`RequestValidationError`, auth/rate-limit rejections, service cache/CRUD/export, and chat/tool/Ollama lifecycle) across `app/core/logging.py`, `app/main.py`, `app/core/dependencies.py`, `app/core/rate_limiter.py`, `app/services/{auth,settings,conversation,message,export,chat_stream}_service.py`, `app/services/chat_turn_runner.py`, `app/llm/ollama_provider.py`, `app/llm/tools/registry.py`, and `app/llm/tool_parser.py`.
    - *Note:* `app/services/chat_stream_service.py` is currently `494` LOC (under the `500` LOC limit in `AGENTS.md`, `6` LOC headroom)—keep future edits modular or split helper logging if adding more lines.
+4. **PostgreSQL Performance Index Audit & Migration `0003` Completed (`2026-12-02`):**
+   - [x] Audited all repository queries (`user`, `conversation`, `message`, `attachment`, `settings`) against existing PostgreSQL indexes and added 7 missing indexes via [0003_performance_indexes.py](./alembic/versions/0003_performance_indexes.py) + matching ORM `__table_args__`: `ix_users_email_lower` (`UNIQUE lower(email)`), `ix_conversations_user_updated` (`(user_id, updated_at DESC, id DESC)`), `ix_conversations_title_trgm` (`pg_trgm` GIN on `title`), `ix_messages_conv_visible_seq` (partial `(conversation_id, sequence) WHERE role IN ('user', 'assistant')`), `ix_messages_conv_role_seq` (`(conversation_id, role, sequence)`), `ix_attachments_conv_user_storage` (`(conversation_id, user_id, storage_key)`), and `ix_attachments_user_unlinked_created` (partial `(user_id, created_at) WHERE message_id IS NULL`).
+   - [x] Verified `alembic upgrade head` (`0003 (head)`), `alembic check` (`No new upgrade operations detected`), live `pg_indexes`, `uv run ruff check app tests`, and `uv run pytest -m "not live_ollama" --ignore=tests/integration/test_deployed_docker_api.py --cov=app --cov-report=term-missing --cov-fail-under=85` (`295 passed, 4 deselected`, `96.77%` coverage).
+5. **Local-LLM Chart Generation & Payload Normalization Bugfix Completed (`2026-12-02`):**
+   - [x] Diagnosed live conversation `24e21702-606a-4bc0-a1e9-98561ca3a23c`: `gemma4:e2b` either stopped after prose (`"Here is a chart summarizing the core trade-offs:"`) without emitting a `render_chart` tool call, or emitted nested per-metric `{x_key, series: [...], data: [...]}` rows rejected by `RenderChartArgs`.
+   - [x] Added [chart_normalizer.py](./app/llm/chart_normalizer.py) (`normalize_chart_arguments` wired into `registry.py` + `tool_parser.py`), explicit example + invocation guidance in `RENDER_CHART_TOOL_DEFINITION` ([chart_tool.py](./app/llm/tools/chart_tool.py)), single-pass `_recover_missing_chart_events` in [chat_turn_runner.py](./app/services/chat_turn_runner.py), and nested-series fallback unwrapping in `ChartBlock.tsx`. Verified via `297` backend tests (`96.17%`), `83` Vitest tests, rebuilt Docker stack, and live `http://localhost:3000` Chrome E2E (`chart-fix-verified.png`).

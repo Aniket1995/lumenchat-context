@@ -331,6 +331,14 @@ def _check_postgres_state(container: str, env: dict[str, str], companion_meta: d
         txt_ok = True if not ed_txt else any(ed_txt in str(m.get("content", "")) for m in b_msgs if m.get("role") == "user")
         results.append(CheckResult("PG: conv_id_branch edit & truncate", len(b_msgs) >= 2 and _is_strictly_monotonic(b_seqs) and len_ok and txt_ok, f"count={len(b_msgs)} sequences={b_seqs} len_ok={len_ok} text_ok={txt_ok}"))
 
+    if conv_id_attach := env.get("conv_id_attach", "").strip():
+        cid_a = _validate_uuid(conv_id_attach, "conv_id_attach")
+        att_rows = _psql_json(container, f"SELECT COALESCE(json_agg(a ORDER BY a.created_at ASC), '[]'::json) FROM (SELECT id::text, kind, message_id::text, created_at FROM attachments WHERE conversation_id = {_sql_quote(cid_a)}::uuid ORDER BY created_at ASC) a;") or []
+        att_ok = len(att_rows) == 2 and all(bool(a.get("message_id")) for a in att_rows) and {a.get("kind") for a in att_rows} == {"image", "pdf"}
+        results.append(CheckResult("PG: conv_id_attach linked attachments", att_ok, f"conv_id={cid_a} count={len(att_rows)} kinds={[a.get('kind') for a in att_rows]}"))
+    else:
+        results.append(CheckResult("PG: conv_id_attach linked attachments", False, "Missing conv_id_attach in exported env"))
+
     if abort_msg_id := str(companion_meta.get("abort_assistant_msg_id") or "").strip():
         abort_uuid = _validate_uuid(abort_msg_id, "abort_assistant_msg_id")
         abort_row = _psql_json(container, f"SELECT row_to_json(m) FROM (SELECT id::text, is_stopped, length(content) AS content_len FROM messages WHERE id = {_sql_quote(abort_uuid)}::uuid) m;")
@@ -405,21 +413,15 @@ def _write_summary(summary_path: Path, *, mode: str, since_ts: str, report_meta:
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     overall = "PASS" if all(c.passed for c in checks) else "FAIL"
     lines = [
-        "# Newman Live-Server Verification Summary",
-        "",
+        "# Newman Live-Server Verification Summary", "",
         f"- **Overall Result:** **{overall}**",
         f"- **Generated (UTC):** {datetime.now(UTC).isoformat()}",
         f"- **Mode:** `{mode}`",
         f"- **Backend Log Window (`--since`):** `{since_ts}`",
         f"- **Newman Executions:** {report_meta['executions']} (CORS `OPTIONS` preflights excluded from `RequestIDMiddleware`: {options_count})",
         f"- **Newman Assertions:** {report_meta['assertions_total']} total, {report_meta['assertions_failed']} failed, {report_meta['failures_count']} run failures",
-        "",
-        "## Verification Scorecard",
-        "",
-        "| Check | Status | Details |",
-        "|---|---|---|",
-        *[f"| {c.name} | **{'PASS' if c.passed else 'FAIL'}** | {c.detail.replace('|', '\\|')} |" for c in checks],
-        "",
+        "", "## Verification Scorecard", "", "| Check | Status | Details |", "|---|---|---|",
+        *[f"| {c.name} | **{'PASS' if c.passed else 'FAIL'}** | {c.detail.replace('|', '\\|')} |" for c in checks], "",
     ]
     summary_path.write_text("\n".join(lines), encoding="utf-8")
 

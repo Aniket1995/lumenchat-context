@@ -38,25 +38,36 @@ We will complete, test, and verify the **Backend MVP end-to-end first** (`>= 85%
    - Sliding-window rate limiter (`X-RateLimit-*` headers + `429` with proxy-forwarded IP support) + `token_usage` telemetry (`ttft_ms`, `tokens_per_sec`, `cache_status`).
    - `/health/live`, `/health/ready`, `backend/Dockerfile`, Docker Compose backend wiring, and final **>= 85% coverage** + live `gemma4:e2b` smoke test.
 
-### Part B — Frontend MVP Phases (`F1`–`F3`, Gate: Vitest + Screenshots + User Verification)
-5. **Phase F1 — FE Foundation, MUI v6 Theme, Auth & Layout Shell:**
-   - Vite + React 18 + TS + MUI v6 custom Light/Dark theme + React Router + TanStack Query v5 + Zustand + unified `fetch` `apiClient` (Bearer, `/login` `401` exemption, ordered logout, `429` handling) + Vite `/api` proxy.
-   - Login/Register flows, 2-pane responsive ChatGPT layout, collapsible date-grouped sidebar (search/filter, pin, rename, delete, authenticated Blob `.md`/`.json` export), and Settings dialog (theme, model selector, temperature, system prompt, `stream_responses`, `enable_thinking`).
-6. **Phase F2 — Streaming Chat, Rich Content, Charts, Images & Action Menus:**
-   - SSE `fetch` + `ReadableStream` client + Stop Generating (`AbortController`) + non-streaming sync send & regenerate fallback (`stream_responses=false`).
-   - GFM Markdown + syntax-highlighted code (`rehype-highlight`) + Copy Code/Message + Tables/Lists + Safe Images (`ImageBlock` with `DOMPurify` SVG sanitization & sanitized Markdown images) + **Recharts** interactive graphs.
-   - Action Buttons (Regenerate, inline Edit & Resend, 👍/👎 feedback) + clickable **Choice Menu chips**.
-7. **Phase F3 — Docker Nginx Integration, Final E2E Walkthrough & Docs:**
-   - `frontend/Dockerfile` + Nginx `/api` proxy (`proxy_buffering off` for SSE + `X-Forwarded-For`) wired into `docker-compose.yml`.
-   - Collapsible Thinking preview & lightweight telemetry caption (`ttft_ms`, `tokens_per_sec`, `cache_status`).
-   - Full desktop/mobile screenshot verification, **user in-depth E2E verification**, `.github/workflows/ci.yml`, `README.md`, and `ARCHITECTURE.md` (trade-offs, assumptions/limitations, and Phase 2 / deferred JD enterprise tech notes).
+### Part B — Frontend MVP Phases (`F1`–`F3`, Gate: Vitest + DevTools Screenshots + User Sign-Off)
+*(Detailed orchestrator blueprint: [frontend/PLANNING.md](./frontend/PLANNING.md) & [frontend/TASK.md](./frontend/TASK.md))*
+5. **Phase F1 — FE Foundation, MUI v6 Charcoal Theme, Auth & Layout Shell (`F1.1`–`F1.2`):**
+   - Vite + React 18 + TS + MUI v6 custom Light/Dark charcoal theme (`LumanChat`) + React Router + TanStack Query v5 + Zustand + unified `fetch` `apiClient` (Bearer, `/login`/`/register` `401` exemption, ordered logout, `429` handling) + Vite `/api` proxy.
+   - Login (with `"Fill Demo Account"`) / Register flows, auth-hydration gate, 2-pane responsive ChatGPT layout, collapsible date-grouped sidebar (search/filter, pin, rename, delete, authenticated Blob `.md`/`.json` export), `SettingsDialog`, `404` missing conversation state, and visual Composer/thread preview shell.
+6. **Phase F2 — Streaming Chat, Thinking UX, Rich Content & Message Actions (`F2.1`–`F2.3`):**
+   - `F2.1`: SSE `fetch` + `ReadableStream` client, sync fallback (`stream_responses=false`), Stop Generating (`AbortController`), route-change stream isolation/abort, Composer quick `Thinking` toggle, and **3-zone `MessageBubble` (`ThinkingAccordion` + tool steps vs actual response + `TelemetryCaption`)**.
+   - `F2.2`: GFM Markdown + syntax-highlighted code (`rehype-highlight`) + Copy Code + Tables/Lists + Safe Images (`ImageBlock` with `DOMPurify` SVG sanitization & sanitized Markdown images) + **Recharts** interactive graphs + clickable **Choice Menu chips**.
+   - `F2.3`: Action Buttons (inline Edit & Resend `edit_message_id`, Regenerate SSE/Sync, 👍/👎 feedback, Copy raw Markdown, stream error Retry).
+7. **Phase F3 — Docker Nginx Integration, Final E2E Walkthrough & Docs (`F3.1`–`F3.2`):**
+   - `frontend/Dockerfile` + Nginx `/api` proxy (`proxy_buffering off` for SSE + `X-Forwarded-For`/`X-Real-IP`) wired into `docker-compose.yml`.
+   - Full containerized desktop/mobile Chrome DevTools screenshot verification, **user in-depth E2E verification**, `.github/workflows/ci.yml`, `README.md`, and `ARCHITECTURE.md` (trade-offs, assumptions/limitations, and Phase 2 / deferred JD enterprise tech notes).
 
 ### Part C — Phase 2 Backlog ("If Time Permits", Post-MVP)
 - Multi-tenant `tenant_id` workspace isolation & RBAC
 - Context Presets & domain-specific tools (e.g., Supply Chain Copilot)
-- Multimodal user image upload (`attachments` -> Ollama `images`)
+- ~~Multimodal user image upload (`attachments` -> Ollama `images`)~~ *(Promoted to **Part D: Phase B5 -> F4**)*
 - Redis Pub/Sub `chat.events` event bus & Tool Trace inspector
 - Multi-branch `parent_message_id` message version switcher
+
+### Part D — Multimodal Image & PDF Chat Extension (`B5` -> `F4`, Gate: >= 85% BE Coverage + Vitest + CDP E2E + Sign-Off)
+*(Low-level plans: [backend/PLANNING.md](./backend/PLANNING.md) & [frontend/PLANNING.md](./frontend/PLANNING.md))*
+8. **Phase B5 — Backend Multimodal Attachments (Image Vision + PDF Extraction):**
+   - `python-multipart`, `pillow`, and `pypdf` dependencies + named Docker `uploads_data` volume (`/app/uploads`).
+   - `attachments` ORM model + Alembic migration (`0002_attachments.py`), `AttachmentRepository`, `AttachmentService` (MIME + magic-byte validation, `10 MB` cap, Pillow EXIF/resize to `<= 1024px` for vision, `pypdf` page/text extraction + scanned-PDF detection), and `/api/v1/attachments` endpoints (`POST`, `GET .../content`, `GET .../text`, `DELETE`).
+   - Extend `LLMMessage.images`, `OllamaProvider` (`gemma4:e2b` native `vision`), `MockLLMProvider`, `SendMessageRequest.attachment_ids`, `MessageOut.attachments`, `build_llm_history` (bounded PDF context + recent vision turns), Edit/Regenerate/Export parity, and `>= 85%` coverage gate.
+9. **Phase F4 — Frontend Image & PDF Attachments UI, Preview & Containerized E2E:**
+   - `frontend/nginx.conf` `client_max_body_size 15m;`, `src/api/attachments.ts`, and multipart `apiUploadFile` in `src/api/client.ts`.
+   - `Composer` attachment picker (`.png,.jpg,.jpeg,.webp,.pdf`), drag-and-drop, clipboard paste, `AttachmentDraftStrip` (thumbnail + PDF page/scanned badges + remove), and attachment-only submission support.
+   - `UserMessageBubble` authenticated Blob image thumbnails + click-to-zoom `ImageLightboxDialog`, clickable PDF chips + `PdfPreviewDialog`, Edit & Resend attachment retention, Vitest suite, Chrome DevTools `:3000` live `gemma4:e2b` vision & PDF E2E verification, and user sign-off.
 
 ---
 

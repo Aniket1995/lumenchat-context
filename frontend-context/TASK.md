@@ -249,3 +249,44 @@
   - Confirm `http://localhost:3000` renders cleanly (`take_snapshot` + `take_screenshot`), `/health/ready` returns `200`, and 0 console errors exist.
 - [x] **F3.2.U (User Final Submission Sign-Off Gate — Subtask 2):**
   - **PAUSE.** Present `README.md`, `ARCHITECTURE.md`, `.github/workflows/ci.yml`, and full-stack verification summary for final submission sign-off.
+
+---
+
+## Phase F4 — Multimodal Image & PDF Chat UI (Post-MVP Feature Extension)
+
+### Task F4.1 — Nginx Upload Limit, Attachment Contracts, Multipart API & `Composer` Attach / Drop / Paste
+- [x] **F4.1.1 Update `frontend/nginx.conf` & TypeScript Contracts (`src/types/chat.ts`)**
+  - Add `client_max_body_size 15m;` inside `location /api/` in `frontend/nginx.conf` so `10 MB` image/PDF multipart uploads do not hit Nginx's default `1 MB` `413` limit.
+  - Add `AttachmentKind = "image" | "pdf"`, `AttachmentOut`, `AttachmentTextOut`, `DraftAttachment` in `src/types/chat.ts`; extend `SendMessageRequest` with `attachment_ids?: string[]` and `MessageOut` with `attachments?: AttachmentOut[]`.
+- [x] **F4.1.2 Implement `apiUploadFile` (`src/api/client.ts`) & `src/api/attachments.ts`**
+  - `apiUploadFile<T>(path, formData, signal?)`: Sends `FormData` with `Authorization: Bearer <token>` (without setting `Content-Type` so browser preserves multipart boundary) and shares `401` / `429` handling.
+  - `src/api/attachments.ts`: `uploadAttachment(file, signal?)`, `deleteAttachment(id)`, `fetchAttachmentBlob(id)`, `fetchAttachmentText(id)`.
+- [x] **F4.1.3 Build `AttachmentDraftStrip.tsx` & Wire `Composer.tsx` (Picker, Drag-Drop, Paste & Send)**
+  - Add `AttachFileIcon` button (`accept="image/png,image/jpeg,image/webp,application/pdf"`), container drag-and-drop overlay, and clipboard `onPaste` image upload handling.
+  - Render `AttachmentDraftStrip.tsx` above the composer input: image thumbnail preview (`URL.createObjectURL` revoked on remove/unmount), PDF chip (`filename · N pages`), `"Scanned / no selectable text"` warning badge when `is_scanned`, upload progress indicator, inline validation alert (`> 10 MB`, unsupported type, `> 4` files), and remove (`×`) calling `DELETE /api/v1/attachments/{id}`.
+  - Disable Send while uploads are active; allow submitting when `draft.trim().length > 0 || uploadedAttachments.length > 0`.
+- [x] **F4.1.T (Automated Unit & Component Tests — Vitest + RTL):**
+  - `tests/api/attachments.test.ts` and `tests/components/chat/ComposerAttachments.test.tsx`: file picker upload, clipboard paste image, drag-and-drop, client-side size/count validation, remove draft attachment, attachment-only submit.
+
+### Task F4.2 — Authenticated Message Attachment Previews, Lightbox, PDF Modal & Edit Retention
+- [x] **F4.2.1 Build `AuthAttachmentImage.tsx`, `ImageLightboxDialog.tsx` & `PdfPreviewDialog.tsx`**
+  - `AuthAttachmentImage.tsx`: Fetches `/api/v1/attachments/{id}/content` via `fetchAttachmentBlob` (with Bearer header), manages `ObjectURL` lifecycle cleanly, shows skeleton while loading, and opens `ImageLightboxDialog.tsx` on click.
+  - `PdfPreviewDialog.tsx`: Triggered by clicking a PDF chip; loads `GET /api/v1/attachments/{id}/text` (showing page count, character count, scanned warning if empty, and scrollable extracted text) plus a `"Download PDF"` action via `fetchAttachmentBlob`.
+- [x] **F4.2.2 Update `UserMessageBubble.tsx`, `useChatActions.ts`, `chatTurnExecutor.ts` & `ChatPage.tsx`**
+  - Render `attachments` (`AuthAttachmentImage` thumbnails + PDF chips) inside `UserMessageBubble.tsx` (for both persisted messages and optimistic streaming user messages).
+  - Pass `attachment_ids` through `useChatActions` -> `chatTurnExecutor` (`sendMessageSync` / `streamMessage`), clear draft attachments on send, and support retaining/removing/adding attachments during inline **Edit & Resend**.
+- [x] **F4.2.T (Automated Unit & Component Tests — Vitest + RTL):**
+  - `tests/components/chat/MessageAttachments.test.tsx`: authenticated Blob image rendering + lightbox open, PDF chip -> extracted text modal + download, optimistic attachment display during streaming, and Edit & Resend `attachment_ids` payload.
+  - Run `cd frontend && npx tsc --noEmit && npx vitest run && npm run build`.
+
+### Task F4.3 — Full-Stack Container Rebuild, Live CDP E2E Verification, User Sign-Off & Git Sync
+- [x] **F4.3.T (Automated Full-Stack Gate):**
+  - `cd backend && uv run ruff check app tests && uv run pytest -m "not live_ollama" --ignore=tests/integration/test_deployed_docker_api.py --cov=app --cov-report=term-missing --cov-fail-under=85`
+  - `cd frontend && npx tsc --noEmit && npx vitest run && npm run build`
+  - Rebuild & boot containers: `docker compose --profile app up --build -d` (verifying `uploads_data` volume & all 4 healthy containers).
+- [x] **F4.3.V (Chrome DevTools Live E2E Verification on `http://localhost:3000` — Subtask 1):**
+  - Upload a real PNG diagram/screenshot -> verify `POST /api/v1/attachments` (`201`), thumbnail preview, `gemma4:e2b` vision answer streaming through Nginx, lightbox zoom, and reload persistence.
+  - Upload a multi-page PDF -> verify extracted page count, Q&A across Turn 1 & Turn 2, PDF text modal, Edit & Resend, Regenerate, `.md`/`.json` export, and `0` console errors.
+  - Capture desktop & mobile screenshots in `docs/screenshots/qa/`.
+- [ ] **F4.3.U (User Manual Testing, Sign-Off & Git Sync — Subtask 2):**
+  - **PAUSE.** Present live `http://localhost:3000` verification, screenshots, and manual test checklist for user sign-off; upon approval, commit & push updates to `lumenchat-backend`, `lumenchat-frontend`, and `lumenchat-context`.

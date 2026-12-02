@@ -54,9 +54,20 @@ We will complete, test, and verify the **Backend MVP end-to-end first** (`>= 85%
 ### Part C — Phase 2 Backlog ("If Time Permits", Post-MVP)
 - Multi-tenant `tenant_id` workspace isolation & RBAC
 - Context Presets & domain-specific tools (e.g., Supply Chain Copilot)
-- Multimodal user image upload (`attachments` -> Ollama `images`)
+- ~~Multimodal user image upload (`attachments` -> Ollama `images`)~~ *(Promoted to **Part D: Phase B5 -> F4**)*
 - Redis Pub/Sub `chat.events` event bus & Tool Trace inspector
 - Multi-branch `parent_message_id` message version switcher
+
+### Part D — Multimodal Image & PDF Chat Extension (`B5` -> `F4`, Gate: >= 85% BE Coverage + Vitest + CDP E2E + Sign-Off)
+*(Low-level plans: [backend/PLANNING.md](./backend/PLANNING.md) & [frontend/PLANNING.md](./frontend/PLANNING.md))*
+8. **Phase B5 — Backend Multimodal Attachments (Image Vision + PDF Extraction):**
+   - `python-multipart`, `pillow`, and `pypdf` dependencies + named Docker `uploads_data` volume (`/app/uploads`).
+   - `attachments` ORM model + Alembic migration (`0002_attachments.py`), `AttachmentRepository`, `AttachmentService` (MIME + magic-byte validation, `10 MB` cap, Pillow EXIF/resize to `<= 1024px` for vision, `pypdf` page/text extraction + scanned-PDF detection), and `/api/v1/attachments` endpoints (`POST`, `GET .../content`, `GET .../text`, `DELETE`).
+   - Extend `LLMMessage.images`, `OllamaProvider` (`gemma4:e2b` native `vision`), `MockLLMProvider`, `SendMessageRequest.attachment_ids`, `MessageOut.attachments`, `build_llm_history` (bounded PDF context + recent vision turns), Edit/Regenerate/Export parity, and `>= 85%` coverage gate.
+9. **Phase F4 — Frontend Image & PDF Attachments UI, Preview & Containerized E2E:**
+   - `frontend/nginx.conf` `client_max_body_size 15m;`, `src/api/attachments.ts`, and multipart `apiUploadFile` in `src/api/client.ts`.
+   - `Composer` attachment picker (`.png,.jpg,.jpeg,.webp,.pdf`), drag-and-drop, clipboard paste, `AttachmentDraftStrip` (thumbnail + PDF page/scanned badges + remove), and attachment-only submission support.
+   - `UserMessageBubble` authenticated Blob image thumbnails + click-to-zoom `ImageLightboxDialog`, clickable PDF chips + `PdfPreviewDialog`, Edit & Resend attachment retention, Vitest suite, Chrome DevTools `:3000` live `gemma4:e2b` vision & PDF E2E verification, and user sign-off.
 
 ---
 

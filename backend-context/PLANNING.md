@@ -37,18 +37,26 @@ Every phase ends with a mandatory verification gate:
 - **Goal:** Harden performance, security, and observability with fail-open Redis 7 + in-memory `TTLCache` cache-aside (`settings`, `conversations`, user-scoped `v1:conv:{user_id}:{conv_id}:msgs` + JWT `jti` blocklist), sliding-window rate limiter (`X-RateLimit-*` + `429` with `X-Forwarded-For`/`X-Real-IP` support), `token_usage` telemetry (`ttft_ms`, `tokens_per_sec`, `cache_status`), and `/health/live` + `/health/ready` probes.
 - **Docker & Final E2E Gate:** Build and boot full containerized backend (`docker compose --profile app up --build`), run Alembic migrations + idempotent seed inside container, execute live curl SSE/auth smoke checks against host `gemma4:e2b`, and pass full `pytest --cov=app --cov-fail-under=85` + `ruff check`.
 
+### Phase B5 — Multimodal Image Vision (`gemma4:e2b`) & PDF Context Attachments
+- **Goal:** Enable authenticated upload, validation, persistence, and conversational Q&A over user-attached **images** (`PNG`, `JPEG`, `WEBP` -> Ollama `images[]` base64 vision inputs) and **PDF documents** (`pypdf` per-page text extraction injected cleanly into LLM turn context) while maintaining strict `user_id` isolation, RTX 2060 `num_ctx=4096` token bounds, and `< 500` LOC/file modularity.
+- **Architecture & Contracts:**
+  - `Attachment` ORM model + Alembic migration `0002_attachments.py` (`user_id`, `conversation_id`, `message_id`, `kind`, `filename`, `mime_type`, `size_bytes`, `storage_key`, `width`, `height`, `page_count`, `extracted_text`, `ON DELETE CASCADE`).
+  - `POST /api/v1/attachments` (`multipart/form-data`, `10 MB` cap, magic-byte validation, `Pillow` EXIF/verify, `pypdf` extraction + scanned-PDF `is_scanned` detection), `GET /api/v1/attachments/{id}/content`, `GET /api/v1/attachments/{id}/text`, and `DELETE /api/v1/attachments/{id}`.
+  - Extend `LLMMessage.images`, `OllamaProvider._serialize_message`, `MockLLMProvider` (vision & PDF deterministic mocks), `SendMessageRequest.attachment_ids` (supporting attachment-only prompts), `MessageOut.attachments` (`selectinload`), `build_llm_history` (bounded PDF text + max `1024px` resized vision images across recent turns), Edit & Resend, Regenerate, and `.md`/`.json` `ExportService`.
+- **Verification Gate:** Unit + integration tests (`tests/unit/` + `tests/integration/api/v1/test_attachments_api.py` + `@pytest.mark.live_ollama` vision/PDF smoke test) pass `ruff check` and `pytest --cov=app --cov-fail-under=85`, keeping `chat_stream_service.py` and all new modules strictly `< 500` LOC.
+
 ---
 
 ## 3. Module-to-Phase Ownership Map
 
 | Module (`backend/app/`) | Introduced / Completed In | Core Responsibilities |
 | :--- | :--- | :--- |
-| `core/config.py`, `logging.py`, `exceptions.py` | Phase B1 | Settings, non-dev JWT secret guard, `X-Request-ID` JSON logs, global error envelope |
+| `core/config.py`, `logging.py`, `exceptions.py` | Phase B1 (extended B5) | Settings, non-dev JWT secret guard, `X-Request-ID` JSON logs, global error envelope, attachment limits |
 | `core/security.py`, `dependencies.py` | Phase B1 (enhanced B4) | Argon2id (`pwdlib`), HS256 PyJWT (`jti`), `get_current_user` + revocation check |
-| `db/base.py`, `session.py`, `seed.py`, `models/*` | Phase B1 | Async SQLAlchemy engine, `User`, `UserSettings`, `Conversation`, `Message` (`sequence`) |
-| `schemas/*` | Phase B1–B3 | Pydantic v2 DTOs (`auth`, `settings`, `conversation`, `message`, `rich_block`, `sse`) |
-| `repositories/*` | Phase B1–B2 | Pure SQLAlchemy data access strictly scoped by `user_id` |
-| `services/auth_service.py`, `settings_service.py`, `conversation_service.py`, `export_service.py`, `message_service.py` | Phase B1–B2 (cached B4) | Business logic, deterministic export, cache invalidation hooks |
-| `llm/*` (`base.py`, `ollama_provider.py`, `mock_provider.py`, `tool_parser.py`, `tools/*`) | Phase B3 | Provider abstraction, RTX 2060 tuning, bounded tool loop, self-healing parser |
-| `services/chat_service.py` / `chat_stream_service.py` | Phase B3 | Sync & SSE orchestration, `edit_message_id` / regenerate truncation, abort handling |
+| `db/base.py`, `session.py`, `seed.py`, `models/*` | Phase B1 (extended B5) | Async SQLAlchemy engine, `User`, `UserSettings`, `Conversation`, `Message` (`sequence`), `Attachment` |
+| `schemas/*` | Phase B1–B3, B5 | Pydantic v2 DTOs (`auth`, `settings`, `conversation`, `message`, `attachment`, `rich_block`, `sse`) |
+| `repositories/*` | Phase B1–B2, B5 | Pure SQLAlchemy data access strictly scoped by `user_id` |
+| `services/auth_service.py`, `settings_service.py`, `conversation_service.py`, `export_service.py`, `message_service.py`, `attachment_service.py` | Phase B1–B2 (cached B4, B5) | Business logic, deterministic export, cache invalidation hooks, attachment validation/extraction |
+| `llm/*` (`base.py`, `ollama_provider.py`, `mock_provider.py`, `tool_parser.py`, `tools/*`) | Phase B3 (extended B5) | Provider abstraction, RTX 2060 tuning, multimodal `images`, bounded tool loop, self-healing parser |
+| `services/chat_service.py` / `chat_stream_service.py` | Phase B3 (extended B5) | Sync & SSE orchestration, `edit_message_id` / regenerate truncation, attachment linking, abort handling |
 | `events/cache.py`, `core/rate_limiter.py`, `api/health.py` | Phase B4 | Redis + `TTLCache` hybrid cache-aside, rate limiter, `/health/live` & `/health/ready` |

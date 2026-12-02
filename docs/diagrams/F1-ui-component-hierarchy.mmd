@@ -1,0 +1,32 @@
+flowchart TD
+    Root["App.tsx\nQueryClientProvider + ThemeProvider (buildLumenTheme) + BrowserRouter"]
+    Root --> Overlays["GlobalFeedbackOverlays\n(rateLimitNotice Banner + Snackbar)"]
+    Root --> Bridge["RouterUnauthorizedBridge\n(registerUnauthorizedNavigator)"]
+    Root --> Routes{"React Router v6"}
+
+    Routes -- "/login" --> Login["LoginPage (AuthShell + LoginForm)"]
+    Routes -- "/register" --> Register["RegisterPage (AuthShell + RegisterForm)"]
+    Routes -- "/chat, /chat/:conversationId" --> Guard["ProtectedRoute\n(Hydrates ['me'] & ['settings']\n+ syncs workspaceThemeMode)"]
+
+    Guard -- "Hydrated" --> ChatPage["ChatPage"]
+    ChatPage --> Shell["AppShell\n(TopBar + Responsive Sidebar Drawer + SettingsDialog + main)"]
+    Shell --> Sidebar["Sidebar\nSearchFilterBar + ConversationGroup\n+ ConversationItem + ConversationDialogs"]
+
+    ChatPage --> Stage{"Has conversationId?"}
+    Stage -- "No (/chat)" --> Empty["EmptyStatePrompts"]
+    Stage -- "Yes (/chat/:id)" --> ThreadState{"Thread Query State"}
+    ThreadState -- "Loading" --> Spinner["CircularProgress"]
+    ThreadState -- "404 / Error" --> ErrCard["404 Card or Retry Alert"]
+    ThreadState -- "Ready" --> MsgList["MessageList (Thresholded Auto-Scroll)"]
+
+    MsgList --> UserMsg["UserMessageBubble\n(Persisted or Optimistic PendingUserMessage)"]
+    UserMsg --> ImgThumb["AuthAttachmentImage\n-> ImageLightboxDialog"]
+    UserMsg --> PdfChip["PDF Chips\n-> PdfPreviewDialog"]
+    UserMsg --> UserActions["Inline Edit & MessageActions\n(Copy, Edit & Resend)"]
+
+    MsgList --> AsstMsg["MessageBubble (Assistant) /\nStreamingAssistantBubble / SyncLoadingBubble"]
+    AsstMsg --> Think["Zone 1: ThinkingAccordion\n(Reasoning + ToolSteps)"]
+    AsstMsg --> Rich["Zone 2: MarkdownRenderer (CodeBlock) +\nChartBlock (CodeBlock fallback) +\nImageBlock (DOMPurify) + TelemetryCaption"]
+    AsstMsg --> Actions["Zone 3: ChoiceChips + MessageActions\n(Copy, Regenerate, Thumbs Up/Down)"]
+
+    ChatPage --> Composer["Composer\nAttachmentDraftStrip + File Picker/Drop/Paste\nModel Pill + Thinking Toggle + Send/Stop"]

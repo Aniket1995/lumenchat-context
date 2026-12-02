@@ -154,6 +154,10 @@ Every implementation task in [./TASK.md](./TASK.md) follows a strict **4-stage e
 - **Phase F3 — Docker Packaging, CI & Submission Docs:**
   - `Task F3.1`: `frontend/Dockerfile` + Nginx SSE Proxy (`proxy_buffering off`), `docker-compose.yml` Wiring, Full Containerized Live E2E (`http://localhost:3000`) & Presentation Screenshots.
   - `Task F3.2`: `.github/workflows/ci.yml`, Root `README.md`, `ARCHITECTURE.md` & Final Submission Sign-Off.
+- **Phase F4 — Multimodal Image & PDF Chat UI (Post-MVP Extension):**
+  - `Task F4.1`: Nginx `client_max_body_size 15m;`, Attachment TypeScript DTOs (`AttachmentOut`), Multipart `apiUploadFile` + `src/api/attachments.ts`, `Composer` Attach / Drag-Drop / Clipboard Paste, `AttachmentDraftStrip`, & Attachment-Only Dispatch.
+  - `Task F4.2`: Authenticated Blob Image Thumbnails (`AuthAttachmentImage` + `ImageLightboxDialog`), PDF Chips + Extracted Text Modal (`PdfPreviewDialog`), Inline Edit & Resend Attachment Retention, & Vitest Coverage.
+  - `Task F4.3`: Full-Stack Container Rebuild (`http://localhost:3000`), Chrome DevTools Live `gemma4:e2b` Vision & Multi-Page PDF E2E Verification, User Sign-Off, & Repo Sync (`lumenchat-backend`, `lumenchat-frontend`, `lumenchat-context`).
 
 ---
 
@@ -168,3 +172,4 @@ Every implementation task in [./TASK.md](./TASK.md) follows a strict **4-stage e
 | `components/rich/*` (`MarkdownRenderer`, `CodeBlock`, `ChartBlock`, `ImageBlock`, `ChoiceChips`) | Phase F2 (`F2.2`) | GFM tables/lists, `rehype-highlight`, `rehype-sanitize`, `DOMPurify` SVG, Recharts, choice chips |
 | `components/chat/MessageActions.tsx` & inline edit/retry wiring | Phase F2 (`F2.3`) | Inline Edit & Resend (`edit_message_id`), Regenerate, 👍/👎 feedback, Copy Message, stream error retry |
 | `frontend/Dockerfile`, `nginx.conf`, root `docker-compose.yml` | Phase F3 (`F3.1`) | Multi-stage Nginx build, unbuffered SSE proxy, forwarded IP headers, containerized E2E |
+| `api/attachments.ts`, `AttachmentDraftStrip.tsx`, `AuthAttachmentImage.tsx`, `ImageLightboxDialog.tsx`, `PdfPreviewDialog.tsx` | Phase F4 (`F4.1`–`F4.2`) | Multipart upload, drag-drop/paste, authenticated Blob thumbnails, lightbox, PDF text inspection, Edit retention |

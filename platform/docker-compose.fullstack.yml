@@ -74,6 +74,9 @@ services:
       RATE_LIMIT_AUTH_WINDOW_SECONDS: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:-60}
       RATE_LIMIT_CHAT_REQUESTS: ${RATE_LIMIT_CHAT_REQUESTS:-30}
       RATE_LIMIT_CHAT_WINDOW_SECONDS: ${RATE_LIMIT_CHAT_WINDOW_SECONDS:-60}
+      ATTACHMENT_STORAGE_DIR: ${ATTACHMENT_STORAGE_DIR:-/app/uploads}
+    volumes:
+      - uploads_data:/app/uploads
     ports:
       - "${BACKEND_HOST_PORT:-8000}:8000"
     healthcheck:
@@ -105,3 +108,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  uploads_data:

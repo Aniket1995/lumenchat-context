@@ -79,45 +79,65 @@
 
 ---
 
-# PART B — FRONTEND MVP E2E (Starts After Part A Passes >= 85% Coverage)
+# PART B — FRONTEND MVP E2E (Detailed Task Breakdown: [frontend/TASK.md](./frontend/TASK.md))
 
-## Phase F1: FE Foundation, MUI v6 Theme, Auth & Layout Shell
-- [ ] **F1.1 Scaffold Vite + React 18 + TS + MUI v6 + TanStack Query + Zustand**
-  - [ ] Initialize `frontend/` app with Vite `/api` & `/health` proxy, custom MUI `createTheme` (Light/Dark palettes defaulting to `"dark"` on auth pages), unified `fetch` `apiClient` (Bearer injection, `401` redirect exempting `/auth/login` & `/auth/register`, `429` cooldown notice, ordered logout calling `/logout` before clearing token + `queryClient.clear()`), and Zustand stores (`authStore`, `chatStreamStore`, `uiStore`).
-  - [ ] **Unit Tests:** Vitest tests for theme switcher, `apiClient` `401`/`429` handling, `/login` `401` exemption, and ordered logout.
-  - [ ] **Visual Check:** Screenshot Login/Register pages in Light & Dark modes (`1280x800` & `390x844`).
-- [ ] **F1.2 Auth Flow, 2-Pane ChatGPT Layout, Sidebar Search/Export & Settings Modal**
-  - [ ] Build Register/Login screens, auth-hydration loading gate, collapsible date-grouped sidebar (`Pinned`, `Today`, `Yesterday`, `Previous 7 Days`, `Older`; create, rename, pin, delete, debounced search/date-filter, empty search state, authenticated `fetch` + `Blob` export `.md`/`.json`), `404` missing conversation state, and Settings dialog (theme mode, dynamic `/api/v1/models` + `"Mock LLM"` badge, temperature, system prompt, `stream_responses`, `enable_thinking`).
-  - [ ] **Unit Tests:** Vitest tests for sidebar filter/grouping, rename/delete dialogs, authenticated Blob export, and settings form.
-  - [ ] **Visual Check:** Screenshot empty chat state, populated sidebar, mobile drawer, and Settings modal.
+## Phase F1: FE Foundation, MUI v6 Charcoal Theme, Auth & Layout Shell
+- [x] **F1.1 Scaffold Vite + React 18 + TS + MUI v6 + TanStack Query + Zustand (`LumanChat`)**
+  - [x] Initialize `frontend/` app with Vite `/api` & `/health` proxy, custom MUI `createTheme` (Charcoal Light/Dark palettes defaulting to `"dark"` on auth pages), unified `fetch` `apiClient` (Bearer injection, `401` redirect exempting `/auth/login` & `/auth/register`, `429` cooldown notice, ordered logout), Zustand stores (`authStore`, `chatStreamStore`, `uiStore`), and Login (with `"Fill Demo Account"`) / Register screens.
+  - [x] **Unit Tests + DevTools QA + User Sign-Off:** Vitest suite, Chrome DevTools live verification (`1280x800` & `390x844`), and manual UX sign-off.
+- [x] **F1.2 Auth Gate, 2-Pane ChatGPT Layout, Sidebar Search/Export, Settings Modal & Thread Preview Shell**
+  - [x] Build `ProtectedRoute` auth-hydration loading gate, collapsible date-grouped sidebar (`Pinned`, `Today`, `Yesterday`, `Previous 7 Days`, `Older`; create, rename, pin, delete, debounced search/date-filter, empty search state, authenticated `fetch` + `Blob` export `.md`/`.json`), `404` missing conversation state, `SettingsDialog`, and visual `Composer` / plain thread preview shell.
+  - [x] **Unit Tests + DevTools QA + User Sign-Off:** Vitest suite, Chrome DevTools live verification (empty state, seeded thread preview, mobile drawer, Settings modal), and manual UX sign-off.
 
-## Phase F2: Real-Time SSE Streaming, Rich Content, Charts, Images & Action Menus
-- [ ] **F2.1 SSE Streaming Composer, Sync Send/Regenerate, Stop & Edit/Resend**
-  - [ ] Implement `fetch` + `ReadableStream` SSE parser (`meta`, `thinking`, `token`, `tool_call`, `tool_result`, `rich_block`, `choices`, `done`, `error`), sync `POST .../messages` & `POST .../regenerate` fallback when `stream_responses=false`, Stop Generating (`AbortController`) + empty stopped state, route-change stream isolation/abort, Regenerate, inline Edit & Resend, and 👍/👎 feedback.
-  - [ ] **Unit Tests:** Vitest tests for SSE chunk parser, `429` pre-stream error, abort/route-switch cleanup, sync send/regenerate, and edit/regenerate actions.
-  - [ ] **Visual & User Verification:** Screenshot active streaming + stopped message; **User in-depth verification** of live `gemma4:e2b` streaming, Stop Generating, Regenerate, and Edit & Resend.
-- [ ] **F2.2 Markdown, Code Highlighting, Tables/Lists/Images, Recharts & Choice Menus**
-  - [ ] Implement GFM Markdown renderer (`remark-gfm`, `rehype-highlight`, `rehype-sanitize` allowing raster `data:`/`https:`/`/assets/` images, Copy Code, Copy Message), rich Tables/Lists, `ImageBlock` (`DOMPurify` SVG sanitization + safe `<img>` URLs), `ChartBlock` (**Recharts** Bar/Line/Area/Pie consuming canonical `ChartPayload`), and clickable **Choice Menu chips** (`block.payload.items`).
-  - [ ] **Unit Tests:** Vitest tests for fenced ```` ```chart ```` / `ChartBlock` rendering, `ImageBlock` `DOMPurify` XSS stripping, copy actions, and choice chip click dispatch.
-  - [ ] **Visual & User Verification:** Screenshot code blocks, GFM tables, lists, SVG/image blocks, Recharts graphs, and choice chips; **User in-depth verification** of interactive charts, images, and follow-up chips.
+## Phase F2: Real-Time SSE Streaming, Thinking UX, Rich Content & Message Actions
+- [x] **F2.1 Core Chat & Reasoning Pipeline (SSE, Sync Fallback, Stop, Route-Abort & 3-Zone Thinking UX)**
+  - [x] Implement `fetch` + `ReadableStream` SSE parser (all 9 events), sync fallback (`stream_responses=false`), Stop Generating (`AbortController`) + empty stopped state, route-change stream isolation/abort, Composer `Enter`/`Shift+Enter` + quick `Thinking` toggle pill, and 3-zone `MessageBubble` (`ThinkingAccordion` + tool steps vs actual response + `TelemetryCaption`).
+  - [x] **Unit Tests + DevTools QA + User Sign-Off:** Vitest suite, Chrome DevTools live `gemma4:e2b` streaming + Thinking vs Response + Stop verification, and manual UX sign-off.
+- [x] **F2.2 Rich Content & Recommended Actions (GFM Markdown, Code Highlight, Tables/Lists, Safe Images, Recharts & Choice Chips)**
+  - [x] Implement `MarkdownRenderer` (`remark-gfm`, `rehype-highlight`, `rehype-sanitize`), `CodeBlock` + Copy Code, `ImageBlock` (`DOMPurify` SVG + safe `<img>` URLs), `ChartBlock` (**Recharts** Bar/Line/Area/Pie), and clickable `ChoiceChips` (Click sends, Shift+Click fills composer).
+  - [x] **Unit Tests + DevTools QA + User Sign-Off:** Vitest suite, Chrome DevTools verification on seeded demo & live `gemma4:e2b` charts/diagrams/tables/chips in Dark & Light modes, and manual UX sign-off.
+- [x] **F2.3 Interactive Message Actions (Inline Edit & Resend, Regenerate, Feedback, Copy Message & Error Retry)**
+  - [x] Implement `MessageActions` (Copy raw Markdown, Regenerate SSE/Sync, 👍/👎 feedback), inline Edit & Resend (`edit_message_id` `sequence` truncation), and mid-stream error Retry.
+  - [x] **Unit Tests + DevTools QA + User Sign-Off:** Vitest suite, Chrome DevTools live Edit & Resend / Regenerate / Feedback verification, and manual UX sign-off.
 
-## Phase F3: Docker Packaging, Polish, CI & Submission Docs
-- [ ] **F3.1 Frontend Container, Thinking/Telemetry Polish & Final E2E Walkthrough**
-  - [ ] Create `frontend/Dockerfile` + Nginx config (`proxy_buffering off` for SSE, `X-Forwarded-For`/`X-Real-IP`, SPA fallback) and wire into `docker-compose.yml`.
-  - [ ] Add collapsible Thinking preview + subtle telemetry caption (`ttft_ms`, `tokens_per_sec`).
-  - [ ] **Visual & User Verification:** Run full containerized stack (`docker compose up`), capture final desktop & mobile screenshots, and complete **User in-depth E2E walkthrough**.
-- [ ] **F3.2 CI Pipeline, Final Documentation & Submission Polish**
-  - [ ] Create `.github/workflows/ci.yml` (BE `pytest --cov-fail-under=85` + `ruff` + FE `vitest` + `tsc`/`vite build`).
-  - [ ] Write comprehensive `README.md` (setup, env vars, RTX 2060 Ollama instructions, screenshots) and `ARCHITECTURE.md` (trade-offs, local model constraints, **assumptions & known limitations**, and intentionally deferred JD enterprise tech / Phase 2 expansion plan).
+## Phase F3: Docker Packaging, CI & Submission Docs
+- [x] **F3.1 Frontend Container, Nginx SSE Proxy & Full Containerized E2E**
+  - [x] Create `frontend/Dockerfile` + `nginx.conf` (`proxy_buffering off` for SSE, `X-Forwarded-For`/`X-Real-IP`, SPA fallback) and wire into `docker-compose.yml`.
+  - [x] **Container Build + DevTools QA + User Sign-Off:** Run full containerized stack (`http://localhost:3000`), capture final desktop/mobile `docs/screenshots/`, and complete user in-depth E2E sign-off.
+- [x] **F3.2 CI Pipeline, Final Documentation & Submission Polish**
+  - [x] Create `.github/workflows/ci.yml` (BE `pytest --cov-fail-under=85` + `ruff` + FE `vitest` + `tsc`/`vite build`).
+  - [x] Write comprehensive `README.md` (setup, env vars, RTX 2060 Ollama instructions, screenshots) and `ARCHITECTURE.md` (trade-offs, local model constraints, **assumptions & known limitations**, and intentionally deferred JD enterprise tech / Phase 2 expansion plan).
+  - [x] **Full-Stack Gate + DevTools Smoke Check + Final Sign-Off.**
 
 ---
 
 # PART C — PHASE 2 OPTIONAL STRETCH ("If Time Permits", Post-MVP)
 - [ ] **P2.1** Multi-tenant `tenant_id` workspace partitioning & RBAC.
 - [ ] **P2.2** Context Engineering Presets & domain-specific tools (e.g., Supply Chain Copilot).
-- [ ] **P2.3** Multimodal user vision image upload (`attachments` -> Ollama `images`).
+- [x] **P2.3** ~~Multimodal user vision image upload (`attachments` -> Ollama `images`).~~ *(Promoted to **Part D: Phase B5 -> F4**)*
 - [ ] **P2.4** Redis Pub/Sub `chat.events` event bus & Tool Trace inspector.
 - [ ] **P2.5** Multi-branch `parent_message_id` edit version history (`< 1 / 2 >`).
+
+---
+
+# PART D — MULTIMODAL IMAGE & PDF CHAT (`B5` -> `F4`)
+*(Low-level subtasks: [backend/TASK.md](./backend/TASK.md) & [frontend/TASK.md](./frontend/TASK.md))*
+
+## Phase B5: Backend Multimodal Attachments (Image Vision + PDF Context)
+- [x] **B5.1 Dependencies, Storage Volume, `Attachment` ORM & Alembic Migration**
+  - [x] Add `python-multipart`, `pillow`, and `pypdf` to `backend/pyproject.toml`, configure attachment limits in `app/core/config.py` / `.env.example`, wire `uploads_data:/app/uploads` in `docker-compose.yml`, create `Attachment` model + `Message.attachments` relationship, and generate Alembic migration `0002_attachments.py`.
+- [x] **B5.2 Attachment Upload, Extraction, Ownership Isolation & Serving API**
+  - [x] Implement `AttachmentRepository`, `AttachmentService` (magic-byte validation for PNG/JPEG/WEBP/PDF, Pillow EXIF/resize, `pypdf` bounded text extraction + scanned-PDF warning, disk cleanup), and `/api/v1/attachments` endpoints (`POST`, `GET .../content`, `GET .../text`, `DELETE`).
+- [x] **B5.3 Multimodal Chat Pipeline (`gemma4:e2b` Vision + PDF Context), Export & BE Gate**
+  - [x] Extend `LLMMessage.images`, `OllamaProvider`, `MockLLMProvider`, `SendMessageRequest.attachment_ids`, `MessageOut.attachments`, `build_llm_history` (PDF context + bounded recent vision images), Edit/Regenerate/Export parity, unit + integration + `@pytest.mark.live_ollama` + Newman tests, and pass `ruff` + `pytest --cov-fail-under=85` (keeping all files `< 500` LOC).
+
+## Phase F4: Frontend Image & PDF Attachments UI, Preview & Containerized E2E
+- [x] **F4.1 Nginx Upload Limit, Attachment API & `Composer` Attach / Drop / Paste UX**
+  - [x] Configure `client_max_body_size 15m;` in `frontend/nginx.conf`, add `AttachmentOut` contracts, `apiUploadFile`, `src/api/attachments.ts`, `AttachmentDraftStrip`, and `Composer` file picker + drag-and-drop + clipboard image paste + attachment-only send.
+- [x] **F4.2 Message Attachment Rendering, Lightbox / PDF Modal & Edit Retention**
+  - [x] Render authenticated Blob image thumbnails (`AuthAttachmentImage` + `ImageLightboxDialog`) and PDF chips (`PdfPreviewDialog`) inside `UserMessageBubble`, wire `useChatActions` / Edit & Resend `attachment_ids`, and add Vitest unit/component coverage.
+- [ ] **F4.3 Container Rebuild, Live CDP E2E Verification, User Sign-Off & Git Sync**
+  - [ ] Rebuild Docker stack (`http://localhost:3000`), verify live `gemma4:e2b` Image Vision + multi-page PDF Q&A via Chrome DevTools MCP (`0` console errors), complete user sign-off, and sync updates to `lumenchat-backend`, `lumenchat-frontend`, and `lumenchat-context`.
 
 ---
 
@@ -125,3 +145,11 @@
 - *(2026-12-01)* Local `ollama` (`0.40.7`) and `gemma4:e2b` (`4.6 GB`, `default_num_ctx=4096`) + `gemma4:e4b` (`6.6 GB`, unbenchmarked on 6 GB VRAM) are installed locally; target verified `gemma4:e2b` (`OLLAMA_NUM_CTX=4096`).
 - *(2026-12-01)* Host runs Python `3.14.8` with `uv 0.12.17`, Docker `29.9.2`, Node `v26.13.1`; pin Python `3.12` via `uv` and `python:3.12-slim` in Docker for consistent dependency wheels, using `pwdlib[argon2]` + `PyJWT`.
 - *(2026-12-01)* Scope reconciled via [CONFABULATION-AUDIT-REPORT.md](./docs/CONFABULATION-AUDIT-REPORT.md) and verified by [HLD-ALIGNMENT-VERIFICATION-REPORT.md](./docs/HLD-ALIGNMENT-VERIFICATION-REPORT.md): resolved all 2 Blockers, 8 Majors, and 8 Minors (`Message.sequence` ordering, canonical `ChartPayload`/`ImagePayload`/`ChoicesBlock`, user-scoped message cache key, sync Regenerate, unified `fetch` `apiClient`, `DOMPurify` SVG sanitization, Nginx `proxy_buffering off` + forwarded IP headers).
+- *(2026-12-02)* **Completed Spike — Steady Streaming Auto-Scroll & LLM Chart Row Normalization (`Phase F2`):**
+  - [x] Replaced per-token `scrollIntoView({ behavior: "smooth" })` in `frontend/src/components/chat/MessageList.tsx` with thresholded sticky-bottom instant scroll (`isNearBottomRef`, `SCROLL_BOTTOM_THRESHOLD_PX = 80`, `overflowAnchor: "none"`) so streaming code blocks/charts stay steady and users can scroll up freely mid-stream (`ThinkingAndComposer.test.tsx` + CDP verified).
+  - [x] Added `normalizeChartPayload` in `frontend/src/components/rich/ChartBlock.tsx` to recover minor local LLM row-key drift (`{ x_key, data }` inside `ChartPayload.data[]`) verified live against `gemma4:e2b`.
+- *(2026-12-02)* **Mermaid Architecture Diagram Alignment (`docs/diagrams/*.mmd`):**
+  - [x] Align backend (`B1`, `B3`, `B4`, `B5`) and frontend (`F1`–`F4`) Mermaid diagrams with the verified codebase (remove hallucinated FE symbols, fix attachment resize timing, local tool execution target, rate-limiter/cache separation, sync vs SSE commit order, modal ownership, and error/abort lifecycle).
+  - [x] Wire all 9 exported Draw.io `.drawio.svg` diagrams into `docs/diagrams/README.md` (full gallery) and `README.md` (index table + collapsible overview previews) with verified file paths.
+  - [x] Copy `B1`–`B5` into `backend/docs/diagrams/` and `F1`–`F4` into `frontend/docs/diagrams/`, update `backend/README.md` and `frontend/README.md` (plus `.dockerignore`), commit, and push `lumenchat-backend` (`dbb304f`) and `lumenchat-frontend` (`4eec662`) to `origin/main`.
+  - [x] Add `docker-compose.yml`, updated `ARCHITECTURE.md`, and `docs/screenshots/*.png` to `lumenchat-backend`; update `backend/README.md` and `frontend/README.md` for B5/F4 multimodal & Compose instructions; sync `lumenchat-context`; verify `--no-cache` from-scratch Compose build + E2E smoke test through Nginx with backup image tags (`backup-20261202`).

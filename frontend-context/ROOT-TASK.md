@@ -114,9 +114,30 @@
 # PART C — PHASE 2 OPTIONAL STRETCH ("If Time Permits", Post-MVP)
 - [ ] **P2.1** Multi-tenant `tenant_id` workspace partitioning & RBAC.
 - [ ] **P2.2** Context Engineering Presets & domain-specific tools (e.g., Supply Chain Copilot).
-- [ ] **P2.3** Multimodal user vision image upload (`attachments` -> Ollama `images`).
+- [x] **P2.3** ~~Multimodal user vision image upload (`attachments` -> Ollama `images`).~~ *(Promoted to **Part D: Phase B5 -> F4**)*
 - [ ] **P2.4** Redis Pub/Sub `chat.events` event bus & Tool Trace inspector.
 - [ ] **P2.5** Multi-branch `parent_message_id` edit version history (`< 1 / 2 >`).
+
+---
+
+# PART D — MULTIMODAL IMAGE & PDF CHAT (`B5` -> `F4`)
+*(Low-level subtasks: [backend/TASK.md](./backend/TASK.md) & [frontend/TASK.md](./frontend/TASK.md))*
+
+## Phase B5: Backend Multimodal Attachments (Image Vision + PDF Context)
+- [x] **B5.1 Dependencies, Storage Volume, `Attachment` ORM & Alembic Migration**
+  - [x] Add `python-multipart`, `pillow`, and `pypdf` to `backend/pyproject.toml`, configure attachment limits in `app/core/config.py` / `.env.example`, wire `uploads_data:/app/uploads` in `docker-compose.yml`, create `Attachment` model + `Message.attachments` relationship, and generate Alembic migration `0002_attachments.py`.
+- [x] **B5.2 Attachment Upload, Extraction, Ownership Isolation & Serving API**
+  - [x] Implement `AttachmentRepository`, `AttachmentService` (magic-byte validation for PNG/JPEG/WEBP/PDF, Pillow EXIF/resize, `pypdf` bounded text extraction + scanned-PDF warning, disk cleanup), and `/api/v1/attachments` endpoints (`POST`, `GET .../content`, `GET .../text`, `DELETE`).
+- [x] **B5.3 Multimodal Chat Pipeline (`gemma4:e2b` Vision + PDF Context), Export & BE Gate**
+  - [x] Extend `LLMMessage.images`, `OllamaProvider`, `MockLLMProvider`, `SendMessageRequest.attachment_ids`, `MessageOut.attachments`, `build_llm_history` (PDF context + bounded recent vision images), Edit/Regenerate/Export parity, unit + integration + `@pytest.mark.live_ollama` + Newman tests, and pass `ruff` + `pytest --cov-fail-under=85` (keeping all files `< 500` LOC).
+
+## Phase F4: Frontend Image & PDF Attachments UI, Preview & Containerized E2E
+- [x] **F4.1 Nginx Upload Limit, Attachment API & `Composer` Attach / Drop / Paste UX**
+  - [x] Configure `client_max_body_size 15m;` in `frontend/nginx.conf`, add `AttachmentOut` contracts, `apiUploadFile`, `src/api/attachments.ts`, `AttachmentDraftStrip`, and `Composer` file picker + drag-and-drop + clipboard image paste + attachment-only send.
+- [x] **F4.2 Message Attachment Rendering, Lightbox / PDF Modal & Edit Retention**
+  - [x] Render authenticated Blob image thumbnails (`AuthAttachmentImage` + `ImageLightboxDialog`) and PDF chips (`PdfPreviewDialog`) inside `UserMessageBubble`, wire `useChatActions` / Edit & Resend `attachment_ids`, and add Vitest unit/component coverage.
+- [ ] **F4.3 Container Rebuild, Live CDP E2E Verification, User Sign-Off & Git Sync**
+  - [ ] Rebuild Docker stack (`http://localhost:3000`), verify live `gemma4:e2b` Image Vision + multi-page PDF Q&A via Chrome DevTools MCP (`0` console errors), complete user sign-off, and sync updates to `lumenchat-backend`, `lumenchat-frontend`, and `lumenchat-context`.
 
 ---
 
@@ -127,3 +148,8 @@
 - *(2026-12-02)* **Completed Spike — Steady Streaming Auto-Scroll & LLM Chart Row Normalization (`Phase F2`):**
   - [x] Replaced per-token `scrollIntoView({ behavior: "smooth" })` in `frontend/src/components/chat/MessageList.tsx` with thresholded sticky-bottom instant scroll (`isNearBottomRef`, `SCROLL_BOTTOM_THRESHOLD_PX = 80`, `overflowAnchor: "none"`) so streaming code blocks/charts stay steady and users can scroll up freely mid-stream (`ThinkingAndComposer.test.tsx` + CDP verified).
   - [x] Added `normalizeChartPayload` in `frontend/src/components/rich/ChartBlock.tsx` to recover minor local LLM row-key drift (`{ x_key, data }` inside `ChartPayload.data[]`) verified live against `gemma4:e2b`.
+- *(2026-12-02)* **Mermaid Architecture Diagram Alignment (`docs/diagrams/*.mmd`):**
+  - [x] Align backend (`B1`, `B3`, `B4`, `B5`) and frontend (`F1`–`F4`) Mermaid diagrams with the verified codebase (remove hallucinated FE symbols, fix attachment resize timing, local tool execution target, rate-limiter/cache separation, sync vs SSE commit order, modal ownership, and error/abort lifecycle).
+  - [x] Wire all 9 exported Draw.io `.drawio.svg` diagrams into `docs/diagrams/README.md` (full gallery) and `README.md` (index table + collapsible overview previews) with verified file paths.
+  - [x] Copy `B1`–`B5` into `backend/docs/diagrams/` and `F1`–`F4` into `frontend/docs/diagrams/`, update `backend/README.md` and `frontend/README.md` (plus `.dockerignore`), commit, and push `lumenchat-backend` (`dbb304f`) and `lumenchat-frontend` (`4eec662`) to `origin/main`.
+  - [x] Add `docker-compose.yml`, updated `ARCHITECTURE.md`, and `docs/screenshots/*.png` to `lumenchat-backend`; update `backend/README.md` and `frontend/README.md` for B5/F4 multimodal & Compose instructions; sync `lumenchat-context`; verify `--no-cache` from-scratch Compose build + E2E smoke test through Nginx with backup image tags (`backup-20261202`).

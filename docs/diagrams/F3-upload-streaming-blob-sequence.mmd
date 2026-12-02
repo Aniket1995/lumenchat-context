@@ -1,0 +1,56 @@
+sequenceDiagram
+    autonumber
+    participant User as User / Browser
+    participant Composer as Composer & useDraftAttachments
+    participant Client as client.ts (apiUploadFile/apiStreamFetch/apiDownloadBlob)
+    participant Executor as useChatActions & chatTurnExecutor
+    participant Store as useChatStreamStore & QueryClient
+    participant ImgPrev as AuthAttachmentImage & ImageLightboxDialog
+    participant PdfPrev as UserMessageBubble & PdfPreviewDialog
+    participant NginxBE as Nginx (:3000) -> FastAPI Backend
+
+    rect rgb(245, 240, 255)
+        Note over User,NginxBE: 1. Attachment Upload & Optimistic Draft Strip
+        User->>Composer: File Picker / Drag-Drop / Clipboard Paste
+        Composer->>Composer: Validate MIME/ext & <=10MB & <=4 drafts + create local ObjectURL
+        Composer->>Client: uploadAttachment() -> apiUploadFile(/api/v1/attachments)
+        Client->>NginxBE: POST /api/v1/attachments (Bearer JWT + FormData)
+        NginxBE-->>Client: 201 AttachmentOut (ready id, metadata)
+        Client-->>Composer: Mark draft ready with AttachmentOut
+    end
+
+    rect rgb(235, 248, 255)
+        Note over User,NginxBE: 2. Send Message (SSE Stream vs Sync Mode)
+        User->>Executor: Submit prompt (+ attachment_ids)
+        Executor->>Executor: If /chat -> POST /api/v1/conversations & seedCreatedConversationCache
+        alt stream_responses == true (SSE)
+            Executor->>Store: beginStream() (optimistic pendingUserMessage + AbortController)
+            Executor->>Client: apiStreamFetch(/conversations/{id}/messages/stream)
+            Client->>NginxBE: POST .../messages/stream (Bearer JWT + payload)
+            loop readSSEStream() frames
+                NginxBE-->>Executor: meta -> thinking -> token / tool_call / tool_result / rich_block -> choices -> done
+                Executor->>Store: applyMeta (+ updateCachedConversationTitle) / appendThinking / appendToken
+                Executor->>Store: addToolCall / completeToolCall / appendRichBlock / setChoices / finalizeStreamDone
+            end
+            Executor->>Store: invalidateTurnQueries(['messages', id], ['conversations'], ['conversation', id]) & clearActiveTurn()
+        else stream_responses == false (Sync)
+            Executor->>Store: beginSyncTurn()
+            Executor->>NginxBE: POST /api/v1/conversations/{id}/messages
+            NginxBE-->>Executor: 200 ChatTurnResponse
+            Executor->>Store: updateCachedConversationTitle, invalidateTurnQueries & clearActiveTurn()
+        end
+    end
+
+    rect rgb(240, 252, 244)
+        Note over User,NginxBE: 3. Authenticated Attachment Previews & Downloads
+        ImgPrev->>Client: fetchAttachmentBlob(id) -> GET /api/v1/attachments/{id}/content
+        Client-->>ImgPrev: Binary Blob -> URL.createObjectURL(blob)
+        User->>ImgPrev: Click thumbnail -> ImageLightboxDialog (Download via triggerObjectUrlDownload)
+        Note over ImgPrev: Unmount / id change -> URL.revokeObjectURL()
+        User->>PdfPrev: Click PDF chip -> open PdfPreviewDialog
+        PdfPrev->>Client: fetchAttachmentText(id) -> GET /api/v1/attachments/{id}/text
+        opt User clicks Download PDF
+            PdfPrev->>Client: fetchAttachmentBlob(id) -> GET /api/v1/attachments/{id}/content
+            PdfPrev->>PdfPrev: triggerBlobDownload() (create + immediate revokeObjectURL in finally)
+        end
+    end
